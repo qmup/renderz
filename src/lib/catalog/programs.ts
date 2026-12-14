@@ -23,6 +23,7 @@ export type ProgramCatalogEntry = {
 };
 
 export const RENDERZ_PROGRAM_CATALOG: ProgramCatalogEntry[] = [
+  { label: "Shapeshifter", aliases: ["SS27"], logo: "SS27", names: ["Shapeshifter", "Shapeshifters"], since: "2026-11-15" },
   { label: "POTM 27 Ligue 1", aliases: ["POTM27_LIGUE1"], logo: "POTM27_LIGUE1" },
   { label: "Rivals", aliases: ["RV27"], logo: "RV27", names: ["Rivals"], since: "2026-11-01" },
   { label: "POTM 27 EPL", aliases: ["POTM27_EPL"], logo: "POTM27_EPL" },

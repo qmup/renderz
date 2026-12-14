@@ -24,8 +24,14 @@ export async function SiteHeader() {
             {copy.brand}
           </span>
         </Link>
-        <div className="flex items-center gap-1.5 sm:gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
           <HeaderControls />
+          <Link
+            href="/drafts"
+            className="text-foreground hover:text-foreground/80 inline-flex items-center text-sm font-medium whitespace-nowrap"
+          >
+            {copy.draftsNav}
+          </Link>
           <FollowNavLink />
           {showCatalogUpdate ? <CatalogUpdateControl /> : null}
         </div>
