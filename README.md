@@ -28,14 +28,14 @@ Open [http://localhost:3000/players](http://localhost:3000/players). Listing def
 
 ## Production catalog sync
 
-A Windows VPS runs a full sync every day at midnight (00:00, UTC+7). Task Scheduler task `renderz-catalog-full` runs `C:\Program Files\Git\bin\bash.exe -lc "/c/opt/renderz/bin/catalog-sync.sh full"`, a copy of [`scripts/vps/catalog-sync.sh`](scripts/vps/catalog-sync.sh). The script resets `package-lock.json`, pulls `main`, runs `npm install`, then every sync step below, and appends everything to `C:\opt\renderz\catalog-sync.log`. A run waits if another sync still holds the lock. After changing the script, copy it to `bin/` on the VPS:
+A Windows VPS runs a full sync every day at midnight (00:00, UTC+7) and Wednesday evening head checks (19:30 & 21:30). Task Scheduler runs PowerShell against `C:\opt\renderz\bin\catalog-sync.ps1`, a copy of [`scripts/vps/catalog-sync.ps1`](scripts/vps/catalog-sync.ps1). No Git installation is required (if `git` is installed it pulls `main` and runs `npm install`; otherwise it runs the installed code directly), and all output is appended to `C:\opt\renderz\catalog-sync.log`. A run waits if another sync still holds the lock. After changing the script, copy it to `bin/` on the VPS:
 
 ```bash
-scp scripts/vps/catalog-sync.sh vps:C:/opt/renderz/bin/catalog-sync.sh
+scp scripts/vps/catalog-sync.ps1 vps:C:/opt/renderz/bin/catalog-sync.ps1
 ssh vps 'powershell -NoProfile -Command "Start-ScheduledTask renderz-catalog-full"'   # run now
 ```
 
-[`scripts/vps/register-tasks.ps1`](scripts/vps/register-tasks.ps1) (re)creates the midnight task and removes the old head-check task: `ssh vps 'powershell -NoProfile -ExecutionPolicy Bypass -File C:\opt\renderz\scripts\vps\register-tasks.ps1'`. `catalog-sync.sh head` still exists for a sitemap-head-only run by hand.
+[`scripts/vps/register-tasks.ps1`](scripts/vps/register-tasks.ps1) (re)creates the scheduled tasks: `ssh vps 'powershell -NoProfile -ExecutionPolicy Bypass -File C:\opt\renderz\scripts\vps\register-tasks.ps1'`. `catalog-sync.ps1 -Mode head` runs a sitemap-head-only check by hand.
 
 `C:\opt\renderz\.env.local` needs `DATABASE_URL`, `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, and `S3_BUCKET`. With `VERCEL_TOKEN` (a token scoped to the team that owns `fcvn`) the script also marks the production `player-list` cache stale. Without it, listing pages keep the old catalog until the cache expires (30 minutes).
 
