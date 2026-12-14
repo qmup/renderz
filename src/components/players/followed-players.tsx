@@ -242,7 +242,13 @@ export function useFollowedPlayerIds(): string[] {
   return ids;
 }
 
-export function FollowHeartButton({ playerId }: { playerId: string }) {
+export function FollowHeartButton({
+  playerId,
+  className,
+}: {
+  playerId: string;
+  className?: string;
+}) {
   const ids = useFollowedPlayerIds();
   const { m } = usePreferences();
   const followed = ids.includes(playerId);
@@ -251,23 +257,21 @@ export function FollowHeartButton({ playerId }: { playerId: string }) {
       type="button"
       aria-pressed={followed}
       aria-label={followed ? m.unfollow : m.follow}
-      onClick={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        toggleFollowedPlayer(playerId);
-      }}
+      title={followed ? m.unfollow : m.follow}
+      onClick={() => toggleFollowedPlayer(playerId)}
       className={cn(
-        // Size from the card container (cqw), not rem, so text zoom does not inflate the hit target over the art.
-        "absolute top-[3cqw] right-[3cqw] z-10 flex size-[24cqw] cursor-pointer items-center justify-center rounded-full border border-border bg-background/95 text-foreground shadow-sm",
-        "motion-safe:transition motion-safe:duration-150 motion-safe:ease-out",
-        "[@media(hover:hover)]:pointer-events-none [@media(hover:hover)]:scale-90 [@media(hover:hover)]:opacity-0",
-        "[@media(hover:hover)]:group-hover:pointer-events-auto [@media(hover:hover)]:group-hover:scale-100 [@media(hover:hover)]:group-hover:opacity-100",
-        "[@media(hover:hover)]:group-focus-within:pointer-events-auto [@media(hover:hover)]:group-focus-within:scale-100 [@media(hover:hover)]:group-focus-within:opacity-100",
+        "inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full",
+        "motion-safe:transition motion-safe:duration-150 motion-safe:ease-out active:scale-90",
+        "focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none",
+        followed
+          ? "text-rose-600 hover:bg-rose-500/10"
+          : "text-muted-foreground/65 hover:bg-accent hover:text-foreground [@media(hover:hover)]:opacity-40 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus-visible:opacity-100",
+        className,
       )}
     >
       <Heart
         aria-hidden
-        className={cn("size-[55%]", followed && "fill-current text-rose-600")}
+        className={cn("size-[18px]", followed && "fill-current")}
       />
     </button>
   );
