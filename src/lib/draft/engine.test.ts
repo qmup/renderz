@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { DRAFT_CATALOG, listVisibleDrafts } from "@/lib/draft/catalog";
 import {
   POOL_A_PITY_CAP,
   POOL_B_PITY_CAP,
@@ -17,6 +18,8 @@ const TEST_DRAFT: DraftConfig = {
   programId: "PROGRAM_RV27",
   titleEn: "Rivals Draft E",
   titleVi: "Chiêu Mộ Rivals E",
+  startsAt: "2026-12-10T01:00:00Z",
+  endsAt: "2026-12-17T01:00:00Z",
   tradeablePct: 1,
   poolA: [
     { playerId: "30924071", displayOddsPct: 0.15 },
@@ -199,5 +202,25 @@ describe("draft probability engine", () => {
     expect(b120Share).toBeLessThan(0.35);
     expect(b119Share).toBeGreaterThan(0.425);
     expect(b119Share).toBeLessThan(0.465);
+  });
+
+  it("merges active + upcoming drafts sorted furthest-future-first and excludes ended ones", () => {
+    const dec15 = Date.parse("2026-12-15T00:00:00Z");
+    const visible = listVisibleDrafts(DRAFT_CATALOG, dec15);
+    expect(visible.map((d) => d.slug)).toEqual([
+      "rivals-h",
+      "shapeshifters-b",
+      "rivals-g",
+      "shapeshifters-a",
+      "stellar-sagittarius",
+      "rivals-f",
+      "rivals-e",
+    ]);
+
+    // After Dec 18, Rivals E (ended Dec 17) is automatically excluded.
+    const dec18 = Date.parse("2026-12-18T00:00:00Z");
+    const afterDec18 = listVisibleDrafts(DRAFT_CATALOG, dec18);
+    expect(afterDec18.some((d) => d.slug === "rivals-e")).toBe(false);
+    expect(afterDec18).toHaveLength(6);
   });
 });

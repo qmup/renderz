@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import {
+  ArrowLeft,
   Check,
   ChevronDown,
   ChevronUp,
@@ -128,7 +129,7 @@ export function DraftWorkspace({ draft }: { draft: HydratedDraft }) {
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     if (!fastMode && !prefersReduced) {
       const best = bestPullInBatch(pulls);
-      if (best && (best.pool === "A" || (best.pool === "B" && count === 10))) {
+      if (best) {
         setWalkoutPull(best);
       }
     }
@@ -142,7 +143,8 @@ export function DraftWorkspace({ draft }: { draft: HydratedDraft }) {
   };
 
   const title = locale === "vi" ? config.titleVi : config.titleEn;
-  const badgeLabel = locale === "vi" ? config.badgeVi : config.badgeEn;
+  const isUpcoming = draft.status === "upcoming";
+  const statusLabel = isUpcoming ? m.draftStatusUpcoming : m.draftStatusActive;
 
   const featured = config.poolA.slice(0, 3);
   const orderedFeatured =
@@ -168,44 +170,63 @@ export function DraftWorkspace({ draft }: { draft: HydratedDraft }) {
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-5 sm:gap-6 sm:py-7">
-      {/* Draft Switcher Bar */}
-      <nav
-        aria-label={m.draftsTitle}
-        className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0"
-      >
-        {drafts.map((item) => {
-          const active = item.slug === config.slug;
-          const itemTitle = locale === "vi" ? item.titleVi : item.titleEn;
-          const itemBadge = locale === "vi" ? item.badgeVi : item.badgeEn;
-          return (
-            <Link
-              key={item.slug}
-              href={`/drafts/${item.slug}`}
-              className={cn(
-                "inline-flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition",
-                active
-                  ? "border-amber-500/60 bg-amber-500/15 text-foreground shadow-xs"
-                  : "border-border bg-card text-muted-foreground hover:bg-muted/60 hover:text-foreground",
-              )}
-            >
-              {item.programLogo ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={item.programLogo}
-                  alt=""
-                  className="size-4 shrink-0 object-contain"
-                />
-              ) : null}
-              <span className="whitespace-nowrap">{itemTitle}</span>
-              {itemBadge ? (
-                <span className="rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
-                  {itemBadge}
+      {/* Back to Drafts + Quick Draft Switcher */}
+      <div className="flex flex-col gap-3">
+        <Link
+          href="/drafts"
+          className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 self-start text-xs font-medium transition"
+        >
+          <ArrowLeft className="size-3.5" />
+          <span>{m.draftAllDraftsLink}</span>
+        </Link>
+
+        <nav
+          aria-label={m.draftsTitle}
+          className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0"
+        >
+          {drafts.map((item) => {
+            const active = item.slug === config.slug;
+            const itemTitle = locale === "vi" ? item.titleVi : item.titleEn;
+            const itemUpcoming = item.status === "upcoming";
+            return (
+              <Link
+                key={item.slug}
+                href={`/drafts/${item.slug}`}
+                className={cn(
+                  "inline-flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition",
+                  active
+                    ? "border-amber-500/60 bg-amber-500/15 text-foreground shadow-xs"
+                    : "border-border bg-card text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                )}
+              >
+                {item.programLogo ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={item.programLogo}
+                    alt=""
+                    className="size-4 shrink-0 object-contain"
+                  />
+                ) : null}
+                <span className="whitespace-nowrap">{itemTitle}</span>
+                <span
+                  className={cn(
+                    "rounded-full px-1.5 py-0.5 text-[10px] font-semibold",
+                    itemUpcoming
+                      ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                      : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+                  )}
+                >
+                  {item.isNew
+                    ? m.draftBadgeNew
+                    : itemUpcoming
+                      ? m.draftStatusUpcoming
+                      : m.draftStatusActive}
                 </span>
-              ) : null}
-            </Link>
-          );
-        })}
-      </nav>
+              </Link>
+            );
+          })}
+        </nav>
+      </div>
 
       {/* Hero Banner */}
       <header className="bg-card relative overflow-hidden rounded-2xl border p-4 sm:p-6">
@@ -224,10 +245,17 @@ export function DraftWorkspace({ draft }: { draft: HydratedDraft }) {
                   className="h-7 w-auto object-contain"
                 />
               ) : null}
-              {badgeLabel ? (
-                <Badge className="bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300">
-                  {badgeLabel}
-                </Badge>
+              <Badge
+                className={cn(
+                  isUpcoming
+                    ? "bg-amber-500/15 text-amber-700 hover:bg-amber-500/20 dark:text-amber-300"
+                    : "bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300",
+                )}
+              >
+                {statusLabel}
+              </Badge>
+              {config.isNew ? (
+                <Badge variant="secondary">{m.draftBadgeNew}</Badge>
               ) : null}
               <Badge variant="outline">
                 {m.draftTradeableBadge(config.tradeablePct)}
@@ -560,8 +588,9 @@ export function DraftWorkspace({ draft }: { draft: HydratedDraft }) {
       {/* Full Pool Breakdown Tabs */}
       <DraftPoolTabs config={config} playersById={playersById} />
 
-      {/* Walkout Reveal Modal */}
+      {/* Walkout Reveal Modal (key resets stage cleanly on each new pull) */}
       <DraftWalkoutModal
+        key={walkoutPull ? `${config.slug}-${walkoutPull.drawNumber}` : "idle"}
         pull={walkoutPull}
         player={walkoutPull?.playerId ? playersById[walkoutPull.playerId] : undefined}
         onClose={() => setWalkoutPull(null)}

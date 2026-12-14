@@ -250,6 +250,19 @@ const en = {
   draftWalkoutPoolB: "POOL B PULL",
   draftTradeableBadge: (pct: number) => `Tradeable ${pct}%`,
   draftPoolsMeta: (count: number) => `${count} pools`,
+  draftIndexTitle: "Drafts",
+  draftIndexSubtitle:
+    "Active and upcoming FC Mobile drafts, ordered newest first. Open any draft to view odds and run the simulator.",
+  draftStatusActive: "Live",
+  draftStatusUpcoming: "Upcoming",
+  draftBadgeNew: "New",
+  draftActiveCount: (count: number) => `${count} Live`,
+  draftUpcomingCount: (count: number) => `${count} Upcoming`,
+  draftOddsAndSim: "Odds & simulator",
+  draftAllDraftsLink: "All drafts",
+  draftEndsIn: (time: string) => `${time} left`,
+  draftStartsIn: (time: string) => `Starts in ${time}`,
+  draftEmptyList: "No active or upcoming drafts right now.",
 };
 
 export type Messages = typeof en;
@@ -504,6 +517,19 @@ const vi: Messages = {
   draftWalkoutPoolB: "NHÓM B",
   draftTradeableBadge: (pct: number) => `Giao dịch được ${pct}%`,
   draftPoolsMeta: (count: number) => `${count} nhóm`,
+  draftIndexTitle: "Chiêu Mộ",
+  draftIndexSubtitle:
+    "Tất cả gói Chiêu Mộ đang diễn ra và sắp tới, xếp mới nhất lên đầu. Bấm vào từng gói để xem tỉ lệ và mở mô phỏng.",
+  draftStatusActive: "Đang diễn ra",
+  draftStatusUpcoming: "Sắp tới",
+  draftBadgeNew: "Mới",
+  draftActiveCount: (count: number) => `${count} Đang diễn ra`,
+  draftUpcomingCount: (count: number) => `${count} Sắp tới`,
+  draftOddsAndSim: "Tỉ lệ & mô phỏng",
+  draftAllDraftsLink: "Tất cả Chiêu Mộ",
+  draftEndsIn: (time: string) => `${time} còn lại`,
+  draftStartsIn: (time: string) => `${time} nữa bắt đầu`,
+  draftEmptyList: "Hiện chưa có gói Chiêu Mộ nào đang diễn ra hoặc sắp tới.",
 };
 
 export const messages: Record<Locale, Messages> = { en, vi };

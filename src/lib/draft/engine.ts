@@ -26,13 +26,18 @@ export type DraftPoolCBucket = {
   displayOddsPct: number;
 };
 
+export type DraftStatus = "active" | "upcoming" | "ended";
+
 export type DraftConfig = {
   slug: string;
   programId: string;
   titleEn: string;
   titleVi: string;
-  badgeEn?: string;
-  badgeVi?: string;
+  /** ISO-8601 UTC start timestamp. */
+  startsAt: string;
+  /** ISO-8601 UTC end timestamp. */
+  endsAt: string;
+  isNew?: boolean;
   tradeablePct: number;
   poolA: readonly DraftPoolAEntry[];
   poolB: readonly DraftPoolBTier[];

@@ -1,6 +1,6 @@
 import { programLogoSrc } from "@/lib/catalog/programs";
 import { getPlayerCatalog } from "@/lib/catalog/runtime";
-import type { DraftConfig } from "@/lib/draft/engine";
+import type { DraftConfig, DraftStatus } from "@/lib/draft/engine";
 import type { PlayerSummary } from "@/lib/domain/player";
 
 const RIVALS_POOL_B_TIERS = [
@@ -56,6 +56,41 @@ const RIVALS_POOL_B_TIERS = [
   },
 ] as const;
 
+const SHAPESHIFTERS_POOL_B_TIERS = [
+  {
+    ovr: 121,
+    tierOddsPct: 4,
+    playerIds: [
+      "24055909", // Adeyemi (CM)
+      "24055911", // Güler (ST)
+      "24055905", // João Neves (CAM)
+      "24055908", // Szoboszlai (RB)
+    ],
+  },
+  {
+    ovr: 120,
+    tierOddsPct: 6,
+    playerIds: [
+      "24055919", // Lukaku (CB)
+      "24055915", // O'Reilly (CAM)
+      "24055917", // Rabiot (ST)
+      "24055913", // Tonali (RW)
+      "24055970", // Dybala (CDM)
+    ],
+  },
+  {
+    ovr: 119,
+    tierOddsPct: 8,
+    playerIds: [
+      "24055923", // De Cuyper (LW)
+      "24055925", // Douglas Luiz (CB)
+      "24055927", // Giroud (GK)
+      "24055921", // Lewis-Skelly (CM)
+      "24055968", // Dybala (CAM)
+    ],
+  },
+] as const;
+
 const STANDARD_POOL_C_BUCKETS = [
   { ovr: 118, displayOddsPct: 16.1 },
   { ovr: 117, displayOddsPct: 16.1 },
@@ -70,8 +105,8 @@ export const DRAFT_CATALOG: readonly DraftConfig[] = [
     programId: "PROGRAM_RV27",
     titleEn: "Rivals Draft E",
     titleVi: "Chiêu Mộ Rivals E",
-    badgeEn: "Live",
-    badgeVi: "Đang diễn ra",
+    startsAt: "2026-12-10T01:00:00Z",
+    endsAt: "2026-12-17T01:00:00Z",
     tradeablePct: 1,
     poolA: [
       { playerId: "30924071", displayOddsPct: 0.15 }, // Thuram (RB, 124)
@@ -86,8 +121,9 @@ export const DRAFT_CATALOG: readonly DraftConfig[] = [
     programId: "PROGRAM_RV27",
     titleEn: "Rivals Draft F",
     titleVi: "Chiêu Mộ Rivals F",
-    badgeEn: "New",
-    badgeVi: "Mới",
+    startsAt: "2026-12-13T01:00:00Z",
+    endsAt: "2026-12-20T01:00:00Z",
+    isNew: true,
     tradeablePct: 1,
     poolA: [
       { playerId: "30924083", displayOddsPct: 0.15 }, // Totti (ST, 124)
@@ -102,8 +138,8 @@ export const DRAFT_CATALOG: readonly DraftConfig[] = [
     programId: "PROGRAM_STELLAR27",
     titleEn: "Stellar Sagittarius Draft",
     titleVi: "Chiêu Mộ Chòm Sao Nhân Mã",
-    badgeEn: "Live",
-    badgeVi: "Đang diễn ra",
+    startsAt: "2026-12-10T01:00:00Z",
+    endsAt: "2026-12-24T01:00:00Z",
     tradeablePct: 1,
     poolA: [
       { playerId: "30924201", displayOddsPct: 0.15 }, // Essien (CDM, 124)
@@ -162,9 +198,104 @@ export const DRAFT_CATALOG: readonly DraftConfig[] = [
     ],
     poolC: STANDARD_POOL_C_BUCKETS,
   },
+  {
+    slug: "rivals-g",
+    programId: "PROGRAM_RV27",
+    titleEn: "Rivals Draft G",
+    titleVi: "Chiêu Mộ Rivals G",
+    startsAt: "2026-12-17T01:00:00Z",
+    endsAt: "2026-12-24T01:00:00Z",
+    tradeablePct: 1,
+    poolA: [
+      { playerId: "30924103", displayOddsPct: 0.15 }, // van Persie (ST, 124)
+      { playerId: "30924107", displayOddsPct: 0.6 }, // Kuyt (CM, 123)
+      { playerId: "30924097", displayOddsPct: 0.75 }, // van der Vaart (CAM, 122)
+    ],
+    poolB: RIVALS_POOL_B_TIERS,
+    poolC: STANDARD_POOL_C_BUCKETS,
+  },
+  {
+    slug: "shapeshifters-a",
+    programId: "PROGRAM_SS27",
+    titleEn: "Shapeshifters Draft A",
+    titleVi: "Chiêu Mộ Shapeshifters A",
+    startsAt: "2026-12-17T01:00:00Z",
+    endsAt: "2026-12-24T01:00:00Z",
+    tradeablePct: 1,
+    poolA: [
+      { playerId: "24055985", displayOddsPct: 0.15 }, // Maguire (ST, 122)
+      { playerId: "30924709", displayOddsPct: 0.3 }, // Akinfenwa (CB, 123)
+      { playerId: "30924719", displayOddsPct: 0.3 }, // Fellaini (LW, 123)
+      { playerId: "24055983", displayOddsPct: 0.375 }, // Neuer (CM, 122)
+      { playerId: "30924701", displayOddsPct: 0.375 }, // Gerrard (RW, 124)
+    ],
+    poolB: SHAPESHIFTERS_POOL_B_TIERS,
+    poolC: STANDARD_POOL_C_BUCKETS,
+  },
+  {
+    slug: "rivals-h",
+    programId: "PROGRAM_RV27",
+    titleEn: "Rivals Draft H",
+    titleVi: "Chiêu Mộ Rivals H",
+    startsAt: "2026-12-20T01:00:00Z",
+    endsAt: "2026-12-27T01:00:00Z",
+    tradeablePct: 1,
+    poolA: [
+      { playerId: "30924113", displayOddsPct: 0.15 }, // Iniesta (CM, 124)
+      { playerId: "30924127", displayOddsPct: 0.6 }, // Carles Puyol (CB, 123)
+      { playerId: "30924123", displayOddsPct: 0.75 }, // Míchel Salgado (RB, 122)
+    ],
+    poolB: RIVALS_POOL_B_TIERS,
+    poolC: STANDARD_POOL_C_BUCKETS,
+  },
+  {
+    slug: "shapeshifters-b",
+    programId: "PROGRAM_SS27",
+    titleEn: "Shapeshifters Draft B",
+    titleVi: "Chiêu Mộ Shapeshifters B",
+    startsAt: "2026-12-20T01:00:00Z",
+    endsAt: "2026-12-27T01:00:00Z",
+    tradeablePct: 1,
+    poolA: [
+      { playerId: "30924703", displayOddsPct: 0.15 }, // Cafu (CDM, 124)
+      { playerId: "24055901", displayOddsPct: 0.3 }, // Davies (ST, 123)
+      { playerId: "30924705", displayOddsPct: 0.3 }, // Koller (GK, 123)
+      { playerId: "24055903", displayOddsPct: 0.375 }, // Valverde (RB, 122)
+      { playerId: "30924707", displayOddsPct: 0.375 }, // Campos (ST, 122)
+    ],
+    poolB: SHAPESHIFTERS_POOL_B_TIERS,
+    poolC: STANDARD_POOL_C_BUCKETS,
+  },
 ];
 
 export const DEFAULT_DRAFT_SLUG = DRAFT_CATALOG[0]!.slug;
+
+export function draftStatusAt(draft: DraftConfig, nowMs = Date.now()): DraftStatus {
+  const start = Date.parse(draft.startsAt);
+  const end = Date.parse(draft.endsAt);
+  if (nowMs >= end) return "ended";
+  if (nowMs < start) return "upcoming";
+  return "active";
+}
+
+/**
+ * Active + upcoming drafts merged together (excluding ended drafts), sorted
+ * newest / furthest into the future first (`endsAt` desc, then `startsAt` desc).
+ */
+export function listVisibleDrafts(
+  catalog: readonly DraftConfig[] = DRAFT_CATALOG,
+  nowMs = Date.now(),
+): DraftConfig[] {
+  return catalog
+    .filter((draft) => draftStatusAt(draft, nowMs) !== "ended")
+    .sort((a, b) => {
+      const endDiff = Date.parse(b.endsAt) - Date.parse(a.endsAt);
+      if (endDiff !== 0) return endDiff;
+      const startDiff = Date.parse(b.startsAt) - Date.parse(a.startsAt);
+      if (startDiff !== 0) return startDiff;
+      return a.slug.localeCompare(b.slug);
+    });
+}
 
 export function findDraftConfig(slug: string): DraftConfig | undefined {
   return DRAFT_CATALOG.find((draft) => draft.slug === slug);
@@ -176,13 +307,21 @@ export type DraftNavOption = {
   programLogo?: string;
   titleEn: string;
   titleVi: string;
-  badgeEn?: string;
-  badgeVi?: string;
+  startsAt: string;
+  endsAt: string;
+  status: DraftStatus;
+  isNew?: boolean;
   poolACount: number;
+};
+
+export type HydratedDraftCard = DraftNavOption & {
+  tradeablePct: number;
+  featuredPlayers: PlayerSummary[];
 };
 
 export type HydratedDraft = {
   config: DraftConfig;
+  status: DraftStatus;
   programLogo?: string;
   playersById: Record<string, PlayerSummary>;
   drafts: DraftNavOption[];
@@ -201,7 +340,54 @@ export function collectDraftPlayerIds(config: DraftConfig): string[] {
   return [...ids];
 }
 
-export async function loadHydratedDraft(slug: string): Promise<HydratedDraft | null> {
+function toNavOption(item: DraftConfig, nowMs: number): DraftNavOption {
+  return {
+    slug: item.slug,
+    programId: item.programId,
+    programLogo: programLogoSrc(item.programId),
+    titleEn: item.titleEn,
+    titleVi: item.titleVi,
+    startsAt: item.startsAt,
+    endsAt: item.endsAt,
+    status: draftStatusAt(item, nowMs),
+    isNew: item.isNew,
+    poolACount: item.poolA.length,
+  };
+}
+
+export async function loadHydratedDraftIndex(
+  nowMs = Date.now(),
+): Promise<{ drafts: HydratedDraftCard[]; nowMs: number }> {
+  const visible = listVisibleDrafts(DRAFT_CATALOG, nowMs);
+  const featuredIds = new Set<string>();
+  for (const draft of visible) {
+    for (const entry of draft.poolA.slice(0, 3)) {
+      featuredIds.add(entry.playerId);
+    }
+  }
+  const catalog = getPlayerCatalog();
+  const summaries = await catalog.listByIds([...featuredIds]);
+  const byId = new Map<string, PlayerSummary>(summaries.map((s) => [s.id, s]));
+
+  return {
+    nowMs,
+    drafts: visible.map((draft) => ({
+      ...toNavOption(draft, nowMs),
+      tradeablePct: draft.tradeablePct,
+      featuredPlayers: draft.poolA
+        .slice(0, 3)
+        .flatMap((entry) => {
+          const player = byId.get(entry.playerId);
+          return player ? [player] : [];
+        }),
+    })),
+  };
+}
+
+export async function loadHydratedDraft(
+  slug: string,
+  nowMs = Date.now(),
+): Promise<HydratedDraft | null> {
   const config = findDraftConfig(slug);
   if (!config) {
     return null;
@@ -214,19 +400,16 @@ export async function loadHydratedDraft(slug: string): Promise<HydratedDraft | n
     playersById[summary.id] = summary;
   }
 
+  const visible = listVisibleDrafts(DRAFT_CATALOG, nowMs);
+  const navSource = visible.some((item) => item.slug === config.slug)
+    ? visible
+    : [config, ...visible];
+
   return {
     config,
+    status: draftStatusAt(config, nowMs),
     programLogo: programLogoSrc(config.programId),
     playersById,
-    drafts: DRAFT_CATALOG.map((item) => ({
-      slug: item.slug,
-      programId: item.programId,
-      programLogo: programLogoSrc(item.programId),
-      titleEn: item.titleEn,
-      titleVi: item.titleVi,
-      badgeEn: item.badgeEn,
-      badgeVi: item.badgeVi,
-      poolACount: item.poolA.length,
-    })),
+    drafts: navSource.map((item) => toNavOption(item, nowMs)),
   };
 }
