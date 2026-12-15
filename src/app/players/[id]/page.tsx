@@ -36,6 +36,7 @@ import { imageCdnBase } from '@/lib/images';
 import { warmLoopSheet } from '@/lib/catalog/warm-loop';
 import { messages } from '@/lib/i18n/messages';
 import { getLocale } from '@/lib/i18n/server';
+import { getPlayerPositionBadges } from '@/lib/ranking/catalog-rankings';
 import { RateLimitedError } from '@/lib/http/errors';
 import { getRenderzSource } from '@/lib/providers/renderz/renderz-source';
 
@@ -115,9 +116,10 @@ export default async function PlayerDetailPage({
   const program = displayProgramName(player.programName, player.programId);
   const loopKind = findCardLoopKind(player.availableImageKinds);
   const catalog = getPlayerCatalog();
-  const [loopAsset, backgroundAsset] = await Promise.all([
+  const [loopAsset, backgroundAsset, positionBadges] = await Promise.all([
     loopKind ? catalog.getAsset(player.id, loopKind) : Promise.resolve(null),
     catalog.getAsset(player.id, 'background'),
+    getPlayerPositionBadges(player.id),
   ]);
   const overlayColors = resolveCardTextColors({
     name: player.nameColor,
@@ -179,6 +181,7 @@ export default async function PlayerDetailPage({
             sell={player.starSigningsSell}
           />
         }
+        positionBadges={positionBadges}
         rankingSlot={<PlayerRankBadges playerId={player.id} />}
         playStylesSlot={
           <PlayerPlayStyles

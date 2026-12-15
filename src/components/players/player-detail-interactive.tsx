@@ -1,7 +1,10 @@
 'use client';
 
 import { useMemo, useState, type ReactNode } from 'react';
-import { PlayerCardArt } from '@/components/players/player-card-art';
+import {
+  PlayerCardArt,
+  type CardPositionRankBadge,
+} from '@/components/players/player-card-art';
 import { PlayerDetailStats } from '@/components/players/player-detail-stats';
 import { PlayerUpgradeControls } from '@/components/players/player-upgrade-controls';
 import { usePreferences } from '@/components/providers/preferences-provider';
@@ -19,6 +22,7 @@ export function PlayerDetailInteractive({
   overlayColors,
   loopSrc,
   priceSlot,
+  positionBadges,
   rankingSlot,
   playStylesSlot,
   bioSlot,
@@ -29,6 +33,7 @@ export function PlayerDetailInteractive({
   overlayColors: { name: string; rating: string; position: string };
   loopSrc?: string;
   priceSlot: ReactNode;
+  positionBadges?: readonly CardPositionRankBadge[];
   rankingSlot?: ReactNode;
   playStylesSlot: ReactNode;
   bioSlot: ReactNode;
@@ -75,6 +80,14 @@ export function PlayerDetailInteractive({
             loopSrc={loopSrc}
             rank={upgraded.rank}
             trainingLevel={upgraded.trainingLevel}
+            rightBadges={{
+              ranks: positionBadges,
+              foot: player.foot,
+              weakFoot: player.weakFoot,
+              skillMovesLevel: player.skillMovesLevel,
+              workRateAtt: player.workRateAtt,
+              workRateDef: player.workRateDef,
+            }}
           />
           {priceSlot}
         </div>
