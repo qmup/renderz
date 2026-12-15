@@ -97,273 +97,360 @@ export type PlayerPositionBadge = {
 
 type StatWeights = Readonly<Record<string, number>>;
 
+/**
+ * Per-position base-attribute weights (sum = 1.00), calibrated against
+ * FCMHub's 12-position Hub Rating rankings (base stats before rank/training).
+ */
 const POSITION_STAT_WEIGHTS: Record<RankedPosition, StatWeights> = {
   ST: {
-    fin: 0.18,
-    spd: 0.14,
-    acc: 0.14,
-    sho: 0.11,
-    pos: 0.10,
-    dri: 0.10,
-    bac: 0.08,
-    agi: 0.07,
-    rea: 0.05,
-    hea: 0.03,
+    spd: 0.17,
+    acc: 0.15,
+    fin: 0.17,
+    pos: 0.08,
+    sho: 0.06,
+    vol: 0.03,
+    rea: 0.1,
+    bac: 0.06,
+    dri: 0.05,
+    agi: 0.03,
+    spa: 0.05,
+    cur: 0.03,
+    str: 0.01,
+    hea: 0.01,
   },
   LW: {
-    acc: 0.17,
-    spd: 0.17,
-    dri: 0.15,
-    agi: 0.12,
-    fin: 0.11,
-    bac: 0.09,
-    cro: 0.07,
+    acc: 0.16,
+    spd: 0.13,
+    fin: 0.16,
+    lsa: 0.08,
     sho: 0.06,
-    bal: 0.04,
-    spa: 0.02,
+    vol: 0.03,
+    pos: 0.03,
+    dri: 0.09,
+    agi: 0.07,
+    bal: 0.06,
+    rea: 0.05,
+    bac: 0.04,
+    cur: 0.02,
+    cro: 0.01,
+    str: 0.01,
   },
   RW: {
-    acc: 0.17,
-    spd: 0.17,
-    dri: 0.15,
-    agi: 0.12,
-    fin: 0.11,
-    bac: 0.09,
-    cro: 0.07,
+    acc: 0.16,
+    spd: 0.13,
+    fin: 0.16,
+    lsa: 0.08,
     sho: 0.06,
-    bal: 0.04,
-    spa: 0.02,
+    vol: 0.03,
+    pos: 0.03,
+    dri: 0.09,
+    agi: 0.07,
+    bal: 0.06,
+    rea: 0.05,
+    bac: 0.04,
+    cur: 0.02,
+    cro: 0.01,
+    str: 0.01,
   },
   CAM: {
-    dri: 0.15,
-    vis: 0.14,
-    spa: 0.13,
-    fin: 0.12,
-    agi: 0.11,
-    bac: 0.11,
-    acc: 0.09,
-    spd: 0.07,
-    sho: 0.05,
-    lsa: 0.03,
+    acc: 0.14,
+    spd: 0.1,
+    agi: 0.1,
+    dri: 0.07,
+    bac: 0.06,
+    rea: 0.05,
+    spa: 0.1,
+    vis: 0.07,
+    cur: 0.05,
+    lpa: 0.02,
+    fin: 0.09,
+    lsa: 0.07,
+    vol: 0.05,
+    sho: 0.03,
   },
   LM: {
     acc: 0.16,
-    spd: 0.16,
-    dri: 0.14,
-    cro: 0.12,
-    agi: 0.10,
-    spa: 0.10,
+    spd: 0.14,
     bac: 0.09,
+    agi: 0.08,
+    rea: 0.07,
+    bal: 0.04,
+    dri: 0.06,
     fin: 0.07,
+    lsa: 0.05,
+    sho: 0.04,
+    vol: 0.02,
+    spa: 0.06,
+    cur: 0.03,
+    cro: 0.03,
     sta: 0.06,
   },
   RM: {
     acc: 0.16,
-    spd: 0.16,
-    dri: 0.14,
-    cro: 0.12,
-    agi: 0.10,
-    spa: 0.10,
+    spd: 0.14,
     bac: 0.09,
+    agi: 0.08,
+    rea: 0.07,
+    bal: 0.04,
+    dri: 0.06,
     fin: 0.07,
+    lsa: 0.05,
+    sho: 0.04,
+    vol: 0.02,
+    spa: 0.06,
+    cur: 0.03,
+    cro: 0.03,
     sta: 0.06,
   },
+  // Box-to-box profile: all 6 stat categories contribute meaningfully
   CM: {
-    spa: 0.15,
-    lpa: 0.12,
-    vis: 0.12,
-    dri: 0.11,
-    bac: 0.10,
+    spa: 0.11,
+    lpa: 0.09,
+    vis: 0.06,
     acc: 0.08,
-    spd: 0.08,
-    awr: 0.08,
-    stt: 0.08,
-    str: 0.04,
+    spd: 0.07,
+    bac: 0.07,
+    agi: 0.05,
+    bal: 0.05,
     rea: 0.04,
+    dri: 0.03,
+    str: 0.07,
+    agg: 0.06,
+    sta: 0.02,
+    awr: 0.05,
+    mrk: 0.04,
+    stt: 0.04,
+    sho: 0.04,
+    lsa: 0.02,
+    fin: 0.01,
   },
   CDM: {
-    awr: 0.17,
-    stt: 0.16,
+    awr: 0.16,
     mrk: 0.13,
-    slt: 0.10,
-    str: 0.10,
-    spa: 0.10,
-    lpa: 0.08,
-    spd: 0.06,
-    acc: 0.05,
-    agg: 0.05,
+    stt: 0.11,
+    slt: 0.07,
+    str: 0.08,
+    agg: 0.07,
+    hea: 0.04,
+    jmp: 0.02,
+    spa: 0.11,
+    lpa: 0.05,
+    vis: 0.02,
+    spd: 0.04,
+    acc: 0.03,
+    rea: 0.04,
+    bac: 0.03,
   },
+  // Defense-first + pace fullbacks (matching FCMHub LB/RB rankings)
   LB: {
-    spd: 0.17,
-    acc: 0.16,
-    stt: 0.14,
-    slt: 0.12,
-    awr: 0.11,
-    mrk: 0.10,
-    cro: 0.07,
-    agi: 0.07,
-    str: 0.06,
+    slt: 0.15,
+    stt: 0.13,
+    awr: 0.12,
+    mrk: 0.1,
+    acc: 0.14,
+    spd: 0.12,
+    spa: 0.07,
+    cro: 0.04,
+    agg: 0.05,
+    str: 0.04,
+    agi: 0.02,
+    rea: 0.02,
   },
   RB: {
-    spd: 0.17,
-    acc: 0.16,
-    stt: 0.14,
-    slt: 0.12,
-    awr: 0.11,
-    mrk: 0.10,
-    cro: 0.07,
-    agi: 0.07,
-    str: 0.06,
+    slt: 0.15,
+    stt: 0.13,
+    awr: 0.12,
+    mrk: 0.1,
+    acc: 0.14,
+    spd: 0.12,
+    spa: 0.07,
+    cro: 0.04,
+    agg: 0.05,
+    str: 0.04,
+    agi: 0.02,
+    rea: 0.02,
   },
   CB: {
-    awr: 0.17,
-    mrk: 0.16,
-    stt: 0.16,
-    slt: 0.12,
-    str: 0.11,
-    hea: 0.08,
-    spd: 0.08,
-    acc: 0.06,
-    jmp: 0.03,
+    awr: 0.14,
+    slt: 0.13,
+    mrk: 0.12,
+    stt: 0.11,
+    spd: 0.1,
+    acc: 0.1,
+    str: 0.08,
+    jmp: 0.07,
+    hea: 0.04,
     agg: 0.03,
+    rea: 0.05,
+    agi: 0.03,
   },
   GK: {
-    ref: 0.25,
-    gkd: 0.24,
-    gkp: 0.22,
-    han: 0.16,
-    gkk: 0.07,
-    rea: 0.06,
+    rea: 0.25,
+    han: 0.23,
+    gkp: 0.2,
+    gkd: 0.17,
+    ref: 0.12,
+    gkk: 0.03,
   },
 };
 
 const AVG_FALLBACK_WEIGHTS: Record<RankedPosition, StatWeights> = {
-  ST: { avg1: 0.28, avg2: 0.38, avg3: 0.07, avg4: 0.22, avg6: 0.05 },
-  LW: { avg1: 0.34, avg2: 0.20, avg3: 0.12, avg4: 0.31, avg6: 0.03 },
-  RW: { avg1: 0.34, avg2: 0.20, avg3: 0.12, avg4: 0.31, avg6: 0.03 },
-  CAM: { avg1: 0.18, avg2: 0.22, avg3: 0.28, avg4: 0.30, avg6: 0.02 },
-  LM: { avg1: 0.32, avg2: 0.14, avg3: 0.22, avg4: 0.28, avg6: 0.04 },
-  RM: { avg1: 0.32, avg2: 0.14, avg3: 0.22, avg4: 0.28, avg6: 0.04 },
-  CM: { avg1: 0.16, avg2: 0.10, avg3: 0.30, avg4: 0.22, avg5: 0.14, avg6: 0.08 },
-  CDM: { avg1: 0.12, avg3: 0.18, avg4: 0.08, avg5: 0.44, avg6: 0.18 },
-  LB: { avg1: 0.33, avg3: 0.12, avg4: 0.10, avg5: 0.35, avg6: 0.10 },
-  RB: { avg1: 0.33, avg3: 0.12, avg4: 0.10, avg5: 0.35, avg6: 0.10 },
-  CB: { avg1: 0.14, avg5: 0.62, avg6: 0.24 },
-  GK: { avg1: 0.24, avg2: 0.22, avg3: 0.16, avg4: 0.25, avg5: 0.07, avg6: 0.06 },
+  ST: { avg1: 0.32, avg2: 0.34, avg3: 0.08, avg4: 0.24, avg6: 0.02 },
+  LW: { avg1: 0.29, avg2: 0.36, avg3: 0.03, avg4: 0.31, avg6: 0.01 },
+  RW: { avg1: 0.29, avg2: 0.36, avg3: 0.03, avg4: 0.31, avg6: 0.01 },
+  CAM: { avg1: 0.24, avg2: 0.24, avg3: 0.24, avg4: 0.28 },
+  LM: { avg1: 0.3, avg2: 0.18, avg3: 0.12, avg4: 0.34, avg6: 0.06 },
+  RM: { avg1: 0.3, avg2: 0.18, avg3: 0.12, avg4: 0.34, avg6: 0.06 },
+  CM: { avg1: 0.15, avg2: 0.07, avg3: 0.26, avg4: 0.24, avg5: 0.13, avg6: 0.15 },
+  CDM: { avg1: 0.07, avg3: 0.18, avg4: 0.07, avg5: 0.47, avg6: 0.21 },
+  LB: { avg1: 0.26, avg3: 0.11, avg4: 0.04, avg5: 0.5, avg6: 0.09 },
+  RB: { avg1: 0.26, avg3: 0.11, avg4: 0.04, avg5: 0.5, avg6: 0.09 },
+  CB: { avg1: 0.2, avg4: 0.08, avg5: 0.5, avg6: 0.22 },
+  GK: { avg1: 0.17, avg2: 0.2, avg3: 0.23, avg4: 0.12, avg5: 0.03, avg6: 0.25 },
 };
 
-const TOP_PLAYSTYLES_BY_POSITION: Record<RankedPosition, ReadonlySet<string>> = {
-  ST: new Set([
-    "PLAYSTYLE_CLINICAL_FINISHER",
-    "PLAYSTYLE_FINESSE_SHOT",
-    "PLAYSTYLE_POWER_SHOT",
-    "PLAYSTYLE_AERIAL_DEFENSE",
-    "PLAYSTYLE_ACCELERATOR",
-    "PLAYSTYLE_SPEED_DRIBBLER",
-    "PLAYSTYLE_TRICKSTER",
-  ]),
-  LW: new Set([
-    "PLAYSTYLE_SPEED_DRIBBLER",
-    "PLAYSTYLE_ACCELERATOR",
-    "PLAYSTYLE_TRICKSTER",
-    "PLAYSTYLE_FINESSE_SHOT",
-    "PLAYSTYLE_WHIPPED_CROSSER",
-    "PLAYSTYLE_CLINICAL_FINISHER",
-  ]),
-  RW: new Set([
-    "PLAYSTYLE_SPEED_DRIBBLER",
-    "PLAYSTYLE_ACCELERATOR",
-    "PLAYSTYLE_TRICKSTER",
-    "PLAYSTYLE_FINESSE_SHOT",
-    "PLAYSTYLE_WHIPPED_CROSSER",
-    "PLAYSTYLE_CLINICAL_FINISHER",
-  ]),
-  CAM: new Set([
-    "PLAYSTYLE_INCISIVE_THROUGH",
-    "PLAYSTYLE_TIKI_TAKA",
-    "PLAYSTYLE_FINESSE_SHOT",
-    "PLAYSTYLE_TRICKSTER",
-    "PLAYSTYLE_ACCELERATOR",
-    "PLAYSTYLE_BULLET_PASS",
-    "PLAYSTYLE_DEAD_BALL",
-  ]),
-  LM: new Set([
-    "PLAYSTYLE_SPEED_DRIBBLER",
-    "PLAYSTYLE_ACCELERATOR",
-    "PLAYSTYLE_WHIPPED_CROSSER",
-    "PLAYSTYLE_RELENTLESS_STAMINA",
-    "PLAYSTYLE_TRICKSTER",
-    "PLAYSTYLE_FINESSE_SHOT",
-  ]),
-  RM: new Set([
-    "PLAYSTYLE_SPEED_DRIBBLER",
-    "PLAYSTYLE_ACCELERATOR",
-    "PLAYSTYLE_WHIPPED_CROSSER",
-    "PLAYSTYLE_RELENTLESS_STAMINA",
-    "PLAYSTYLE_TRICKSTER",
-    "PLAYSTYLE_FINESSE_SHOT",
-  ]),
-  CM: new Set([
-    "PLAYSTYLE_TIKI_TAKA",
-    "PLAYSTYLE_INCISIVE_THROUGH",
-    "PLAYSTYLE_DRIVEN_LOB_THROUGH",
-    "PLAYSTYLE_BULLET_PASS",
-    "PLAYSTYLE_RELENTLESS_STAMINA",
-    "PLAYSTYLE_STAND_TACKLE_MASTER",
-    "PLAYSTYLE_INTIMIDATOR",
-    "PLAYSTYLE_FINESSE_SHOT",
-  ]),
-  CDM: new Set([
-    "PLAYSTYLE_STAND_TACKLE_MASTER",
-    "PLAYSTYLE_HARD_TACKLE_MASTER",
-    "PLAYSTYLE_INTIMIDATOR",
-    "PLAYSTYLE_RELENTLESS_STAMINA",
-    "PLAYSTYLE_AERIAL_DEFENSE",
-    "PLAYSTYLE_DRIVEN_LOB_THROUGH",
-    "PLAYSTYLE_TIKI_TAKA",
-  ]),
-  LB: new Set([
-    "PLAYSTYLE_ACCELERATOR",
-    "PLAYSTYLE_SPEED_DRIBBLER",
-    "PLAYSTYLE_STAND_TACKLE_MASTER",
-    "PLAYSTYLE_HARD_TACKLE_MASTER",
-    "PLAYSTYLE_WHIPPED_CROSSER",
-    "PLAYSTYLE_RELENTLESS_STAMINA",
-    "PLAYSTYLE_SLIDE_TACKLE",
-  ]),
-  RB: new Set([
-    "PLAYSTYLE_ACCELERATOR",
-    "PLAYSTYLE_SPEED_DRIBBLER",
-    "PLAYSTYLE_STAND_TACKLE_MASTER",
-    "PLAYSTYLE_HARD_TACKLE_MASTER",
-    "PLAYSTYLE_WHIPPED_CROSSER",
-    "PLAYSTYLE_RELENTLESS_STAMINA",
-    "PLAYSTYLE_SLIDE_TACKLE",
-  ]),
-  CB: new Set([
-    "PLAYSTYLE_STAND_TACKLE_MASTER",
-    "PLAYSTYLE_HARD_TACKLE_MASTER",
-    "PLAYSTYLE_INTIMIDATOR",
-    "PLAYSTYLE_AERIAL_DEFENSE",
-    "PLAYSTYLE_SLIDE_TACKLE",
-    "PLAYSTYLE_RELENTLESS_STAMINA",
-  ]),
-  GK: new Set(["PLAYSTYLE_DEFLECTOR", "PLAYSTYLE_SUPER_RUSH"]),
-};
-
-const TOP_TRAITS_BY_POSITION: Record<RankedPosition, ReadonlySet<string>> = {
-  ST: new Set(["13", "25", "22", "17", "16", "8", "14"]),
-  LW: new Set(["13", "25", "17", "14", "12", "16"]),
-  RW: new Set(["13", "25", "17", "14", "12", "16"]),
-  CAM: new Set(["13", "18", "16", "15", "14", "25", "17"]),
-  LM: new Set(["17", "12", "13", "14", "15", "28"]),
-  RM: new Set(["17", "12", "13", "14", "15", "28"]),
-  CM: new Set(["18", "15", "16", "13", "5", "28", "7"]),
-  CDM: new Set(["7", "15", "5", "22", "28", "10", "29"]),
-  LB: new Set(["7", "12", "17", "5", "28", "29"]),
-  RB: new Set(["7", "12", "17", "5", "28", "29"]),
-  CB: new Set(["7", "22", "29", "5", "10", "15"]),
-  GK: new Set(["23", "21", "20", "10"]),
+/**
+ * Per-PlayStyle relevance weights (points per Level 1 Silver unit) by position.
+ * Scaled by level multiplier (L1 = 1.0x, L2 Gold = 2.15x, L3 Purple = 3.0x).
+ */
+const PLAYSTYLE_WEIGHTS_BY_POSITION: Record<RankedPosition, StatWeights> = {
+  ST: {
+    PLAYSTYLE_FINESSE_SHOT: 5.0,
+    PLAYSTYLE_TRICKSTER: 4.6,
+    PLAYSTYLE_CLINICAL_FINISHER: 3.1,
+    PLAYSTYLE_SPEED_DRIBBLER: 2.3,
+    PLAYSTYLE_INCISIVE_THROUGH: 1.5,
+    PLAYSTYLE_ACCELERATOR: 1.3,
+    PLAYSTYLE_POWER_SHOT: 1.2,
+    PLAYSTYLE_TIKI_TAKA: 0.8,
+    PLAYSTYLE_INTIMIDATOR: 0.7,
+    PLAYSTYLE_AERIAL_DEFENSE: 0.4,
+  },
+  LW: {
+    PLAYSTYLE_FINESSE_SHOT: 5.8,
+    PLAYSTYLE_TRICKSTER: 5.4,
+    PLAYSTYLE_SPEED_DRIBBLER: 4.3,
+    PLAYSTYLE_CLINICAL_FINISHER: 3.4,
+    PLAYSTYLE_ACCELERATOR: 2.6,
+    PLAYSTYLE_INCISIVE_THROUGH: 1.5,
+    PLAYSTYLE_WHIPPED_CROSSER: 1.3,
+    PLAYSTYLE_TIKI_TAKA: 1.0,
+    PLAYSTYLE_POWER_SHOT: 1.0,
+    PLAYSTYLE_INTIMIDATOR: 0.6,
+    PLAYSTYLE_RELENTLESS_STAMINA: 0.4,
+  },
+  RW: {
+    PLAYSTYLE_FINESSE_SHOT: 5.8,
+    PLAYSTYLE_TRICKSTER: 5.4,
+    PLAYSTYLE_SPEED_DRIBBLER: 4.3,
+    PLAYSTYLE_CLINICAL_FINISHER: 3.4,
+    PLAYSTYLE_ACCELERATOR: 2.6,
+    PLAYSTYLE_INCISIVE_THROUGH: 1.5,
+    PLAYSTYLE_WHIPPED_CROSSER: 1.3,
+    PLAYSTYLE_TIKI_TAKA: 1.0,
+    PLAYSTYLE_POWER_SHOT: 1.0,
+    PLAYSTYLE_INTIMIDATOR: 0.6,
+    PLAYSTYLE_RELENTLESS_STAMINA: 0.4,
+  },
+  CAM: {
+    PLAYSTYLE_FINESSE_SHOT: 5.0,
+    PLAYSTYLE_TRICKSTER: 4.5,
+    PLAYSTYLE_CLINICAL_FINISHER: 3.5,
+    PLAYSTYLE_BULLET_PASS: 2.6,
+    PLAYSTYLE_TIKI_TAKA: 2.4,
+    PLAYSTYLE_SPEED_DRIBBLER: 2.1,
+    PLAYSTYLE_INCISIVE_THROUGH: 2.1,
+    PLAYSTYLE_ACCELERATOR: 1.8,
+    PLAYSTYLE_DEAD_BALL: 1.4,
+    PLAYSTYLE_DRIVEN_LOB_THROUGH: 1.4,
+    PLAYSTYLE_POWER_SHOT: 1.0,
+  },
+  LM: {
+    PLAYSTYLE_FINESSE_SHOT: 5.2,
+    PLAYSTYLE_TRICKSTER: 4.6,
+    PLAYSTYLE_SPEED_DRIBBLER: 4.0,
+    PLAYSTYLE_CLINICAL_FINISHER: 3.0,
+    PLAYSTYLE_ACCELERATOR: 3.0,
+    PLAYSTYLE_WHIPPED_CROSSER: 2.4,
+    PLAYSTYLE_DEAD_BALL: 1.8,
+    PLAYSTYLE_TIKI_TAKA: 1.6,
+    PLAYSTYLE_RELENTLESS_STAMINA: 1.2,
+    PLAYSTYLE_INCISIVE_THROUGH: 1.0,
+  },
+  RM: {
+    PLAYSTYLE_FINESSE_SHOT: 5.2,
+    PLAYSTYLE_TRICKSTER: 4.6,
+    PLAYSTYLE_SPEED_DRIBBLER: 4.0,
+    PLAYSTYLE_CLINICAL_FINISHER: 3.0,
+    PLAYSTYLE_ACCELERATOR: 3.0,
+    PLAYSTYLE_WHIPPED_CROSSER: 2.4,
+    PLAYSTYLE_DEAD_BALL: 1.8,
+    PLAYSTYLE_TIKI_TAKA: 1.6,
+    PLAYSTYLE_RELENTLESS_STAMINA: 1.2,
+    PLAYSTYLE_INCISIVE_THROUGH: 1.0,
+  },
+  CM: {
+    PLAYSTYLE_BULLET_PASS: 4.8,
+    PLAYSTYLE_TIKI_TAKA: 4.0,
+    PLAYSTYLE_RELENTLESS_STAMINA: 3.6,
+    PLAYSTYLE_FINESSE_SHOT: 3.6,
+    PLAYSTYLE_STAND_TACKLE_MASTER: 3.6,
+    PLAYSTYLE_INTIMIDATOR: 3.3,
+    PLAYSTYLE_POWER_SHOT: 3.2,
+    PLAYSTYLE_DRIVEN_LOB_THROUGH: 2.9,
+    PLAYSTYLE_HARD_TACKLE_MASTER: 2.2,
+    PLAYSTYLE_TRICKSTER: 1.8,
+    PLAYSTYLE_INCISIVE_THROUGH: 1.6,
+    PLAYSTYLE_SPEED_DRIBBLER: 1.3,
+    PLAYSTYLE_ACCELERATOR: 1.1,
+    PLAYSTYLE_WHIPPED_CROSSER: 0.4,
+  },
+  CDM: {
+    PLAYSTYLE_STAND_TACKLE_MASTER: 5.4,
+    PLAYSTYLE_BULLET_PASS: 4.1,
+    PLAYSTYLE_INTIMIDATOR: 3.5,
+    PLAYSTYLE_DRIVEN_LOB_THROUGH: 3.0,
+    PLAYSTYLE_HARD_TACKLE_MASTER: 2.2,
+    PLAYSTYLE_RELENTLESS_STAMINA: 1.8,
+    PLAYSTYLE_POWER_SHOT: 1.6,
+    PLAYSTYLE_TIKI_TAKA: 1.6,
+    PLAYSTYLE_ACCELERATOR: 1.0,
+  },
+  LB: {
+    PLAYSTYLE_ACCELERATOR: 4.6,
+    PLAYSTYLE_STAND_TACKLE_MASTER: 4.4,
+    PLAYSTYLE_INTIMIDATOR: 4.0,
+    PLAYSTYLE_HARD_TACKLE_MASTER: 3.3,
+    PLAYSTYLE_SPEED_DRIBBLER: 2.5,
+    PLAYSTYLE_WHIPPED_CROSSER: 2.1,
+    PLAYSTYLE_RELENTLESS_STAMINA: 2.0,
+    PLAYSTYLE_BULLET_PASS: 2.0,
+    PLAYSTYLE_FINESSE_SHOT: 1.6,
+  },
+  RB: {
+    PLAYSTYLE_ACCELERATOR: 4.6,
+    PLAYSTYLE_STAND_TACKLE_MASTER: 4.4,
+    PLAYSTYLE_INTIMIDATOR: 4.0,
+    PLAYSTYLE_HARD_TACKLE_MASTER: 3.3,
+    PLAYSTYLE_SPEED_DRIBBLER: 2.5,
+    PLAYSTYLE_WHIPPED_CROSSER: 2.1,
+    PLAYSTYLE_RELENTLESS_STAMINA: 2.0,
+    PLAYSTYLE_BULLET_PASS: 2.0,
+    PLAYSTYLE_FINESSE_SHOT: 1.6,
+  },
+  CB: {
+    PLAYSTYLE_STAND_TACKLE_MASTER: 6.4,
+    PLAYSTYLE_ACCELERATOR: 5.6,
+    PLAYSTYLE_INTIMIDATOR: 3.0,
+    PLAYSTYLE_HARD_TACKLE_MASTER: 3.0,
+    PLAYSTYLE_AERIAL_DEFENSE: 0.9,
+    PLAYSTYLE_BULLET_PASS: 0.7,
+    PLAYSTYLE_RELENTLESS_STAMINA: 0.7,
+  },
+  GK: {
+    PLAYSTYLE_DEFLECTOR: 4.4,
+    PLAYSTYLE_SUPER_RUSH: 0.6,
+  },
 };
 
 export function parseStarCount(raw: string | undefined): number | undefined {
@@ -431,42 +518,24 @@ function computePlayStyleBonus(
   position: RankedPosition,
 ): number {
   if (playStyles.length === 0) return 0;
-  const preferred = TOP_PLAYSTYLES_BY_POSITION[position];
+  const table = PLAYSTYLE_WEIGHTS_BY_POSITION[position];
+  const fallbackWeight = position === "GK" ? 0.2 : 0.5;
   const scored = playStyles
     .map((ps) => {
       const key = (ps.key ?? "").toUpperCase();
-      const affinity = preferred.has(key) ? 1.0 : 0.45;
+      const base = table[key] ?? fallbackWeight;
       const lvl = ps.level ?? 1;
-      const tierPoints = lvl >= 3 ? 11 : lvl === 2 ? 8 : 4;
-      return tierPoints * affinity;
+      const mult = lvl >= 3 ? 3.0 : lvl === 2 ? 2.15 : 1.0;
+      return base * mult;
     })
     .sort((a, b) => b - a);
 
-  // Diminishing returns beyond the 2nd PlayStyle
   let total = 0;
   for (let i = 0; i < scored.length; i += 1) {
-    const decay = i === 0 ? 1 : i === 1 ? 0.85 : 0.5;
+    const decay = i === 0 ? 1.0 : i === 1 ? 0.9 : 0.5;
     total += scored[i]! * decay;
   }
-  return Math.min(20, total);
-}
-
-function computeTraitBonus(
-  traits: readonly PlayerTrait[],
-  position: RankedPosition,
-): number {
-  if (traits.length === 0) return 0;
-  const preferred = TOP_TRAITS_BY_POSITION[position];
-  let bonus = 0;
-  for (const t of traits) {
-    if (preferred.has(t.id)) {
-      bonus += 1.4;
-    } else if (t.id !== "4" && t.id !== "9") {
-      // Avoid rewarding Injury Prone (4) / Selfish (9)
-      bonus += 0.3;
-    }
-  }
-  return Math.min(5, bonus);
+  return Math.min(26, total);
 }
 
 function computeWeakFootAndSkillMovesBonus(
@@ -474,7 +543,7 @@ function computeWeakFootAndSkillMovesBonus(
   skillMovesRaw: string | undefined,
   position: RankedPosition,
 ): number {
-  if (position === "GK" || position === "CB") {
+  if (position === "GK") {
     return 0;
   }
   const wf = parseStarCount(weakFootRaw);
@@ -483,32 +552,55 @@ function computeWeakFootAndSkillMovesBonus(
   let wfPts = 0;
   let smPts = 0;
 
-  if (
-    position === "ST" ||
-    position === "LW" ||
-    position === "RW" ||
-    position === "CAM"
-  ) {
+  if (position === "ST") {
     if (wf !== undefined) {
-      wfPts = wf >= 5 ? 9 : wf === 4 ? 4.5 : wf === 3 ? -3.5 : -10;
+      wfPts = wf >= 5 ? 3.5 : wf === 4 ? 1.2 : wf === 3 ? -2.0 : -5.5;
     }
     if (sm !== undefined) {
-      smPts = sm >= 5 ? 4.5 : sm === 4 ? 2.5 : sm === 3 ? -2.5 : -7;
+      smPts = sm >= 5 ? 4.8 : sm === 4 ? 0.8 : sm === 3 ? -1.8 : -4.5;
     }
-  } else if (position === "LM" || position === "RM" || position === "CM") {
+  } else if (position === "LW" || position === "RW") {
     if (wf !== undefined) {
-      wfPts = wf >= 5 ? 6 : wf === 4 ? 3 : wf === 3 ? -1.5 : -5;
+      wfPts = wf >= 5 ? 6.4 : wf === 4 ? 3.4 : wf === 3 ? -2.0 : -5.8;
     }
     if (sm !== undefined) {
-      smPts = sm >= 5 ? 3 : sm === 4 ? 1.5 : sm === 3 ? -1 : -4;
+      smPts = sm >= 5 ? 6.0 : sm === 4 ? 1.6 : sm === 3 ? -1.8 : -4.5;
     }
-  } else {
-    // CDM, LB, RB
+  } else if (position === "CAM") {
     if (wf !== undefined) {
-      wfPts = wf >= 5 ? 2.5 : wf === 4 ? 1 : 0;
+      wfPts = wf >= 5 ? 5.2 : wf === 4 ? 2.8 : wf === 3 ? -1.4 : -5.0;
     }
     if (sm !== undefined) {
-      smPts = sm >= 4 ? 1 : 0;
+      smPts = sm >= 5 ? 5.4 : sm === 4 ? 1.6 : sm === 3 ? -1.4 : -4.0;
+    }
+  } else if (position === "LM" || position === "RM") {
+    if (wf !== undefined) {
+      wfPts = wf >= 5 ? 5.6 : wf === 4 ? 3.2 : wf === 3 ? -2.8 : -6.0;
+    }
+    if (sm !== undefined) {
+      smPts = sm >= 5 ? 5.6 : sm === 4 ? 2.4 : sm === 3 ? -1.5 : -4.2;
+    }
+  } else if (position === "CM") {
+    if (wf !== undefined) {
+      wfPts = wf >= 5 ? 4.2 : wf === 4 ? 1.3 : wf === 3 ? -0.7 : -2.5;
+    }
+    if (sm !== undefined) {
+      smPts = sm >= 5 ? 2.2 : sm === 4 ? 0.7 : sm === 3 ? 0 : -1.5;
+    }
+  } else if (position === "CDM") {
+    if (wf !== undefined) {
+      wfPts = wf >= 5 ? 1.0 : wf === 4 ? 0.3 : 0;
+    }
+  } else if (position === "LB" || position === "RB") {
+    if (wf !== undefined) {
+      wfPts = wf >= 5 ? 1.2 : wf === 4 ? 0.3 : 0;
+    }
+    if (sm !== undefined) {
+      smPts = sm >= 4 ? 1.0 : sm === 3 ? 0 : -0.8;
+    }
+  } else if (position === "CB") {
+    if (wf !== undefined) {
+      wfPts = wf >= 5 ? 1.2 : wf === 4 ? 0.4 : 0;
     }
   }
   return wfPts + smPts;
@@ -520,23 +612,21 @@ function computeHeightBonus(
 ): number {
   if (!heightCm || !Number.isFinite(heightCm)) return 0;
   if (position === "GK") {
-    // Height is huge for FC Mobile goalkeepers (195-200cm meta sweet spot)
-    const clamped = Math.max(175, Math.min(202, heightCm));
-    return (clamped - 189) * 1.45;
+    // Height is decisive for FC Mobile GKs, plateauing at 200cm (matches FCMHub)
+    const clamped = Math.max(176, Math.min(200, heightCm));
+    return (clamped - 190) * 2.05;
   }
   if (position === "CB") {
-    const clamped = Math.max(174, Math.min(198, heightCm));
-    return (clamped - 185) * 0.75;
+    const clamped = Math.max(175, Math.min(196, heightCm));
+    return (clamped - 184) * 0.14;
   }
-  if (position === "CDM") {
-    const clamped = Math.max(170, Math.min(195, heightCm));
-    return (clamped - 180) * 0.3;
+  if (position === "LB" || position === "RB") {
+    const clamped = Math.max(168, Math.min(193, heightCm));
+    return (clamped - 178) * 0.16;
   }
   if (position === "ST") {
-    // Balanced meta ST height sweet spot 178-192cm
-    if (heightCm >= 180 && heightCm <= 192) return 2;
-    if (heightCm >= 175 && heightCm <= 195) return 0.5;
-    return -1;
+    const clamped = Math.max(170, Math.min(195, heightCm));
+    return (clamped - 180) * 0.08;
   }
   return 0;
 }
@@ -550,31 +640,49 @@ function computeWorkRateBonus(
   const def = parseWorkRateLevel(defRaw);
   if (!att && !def) return 0;
 
-  if (
-    position === "ST" ||
-    position === "LW" ||
-    position === "RW" ||
-    position === "CAM"
-  ) {
-    return att === "high" ? 2 : att === "low" ? -2.5 : 0.5;
+  if (position === "ST" || position === "LW" || position === "RW") {
+    return att === "high" ? 2.0 : att === "low" ? -2.0 : 0;
   }
-  if (position === "CB") {
-    let pts = def === "high" ? 2.2 : def === "low" ? -3 : 0.5;
-    if (att === "high" && def !== "high") pts -= 1.5;
-    return pts;
+  if (position === "CAM") {
+    return att === "low" ? -1.5 : 0;
+  }
+  if (position === "LM" || position === "RM") {
+    return (
+      (def === "high" ? 1.6 : def === "low" ? -0.8 : 0) +
+      (att === "high" ? 0.4 : 0)
+    );
+  }
+  if (position === "CM") {
+    return (
+      (def === "high" ? 1.8 : def === "low" ? -1.8 : 0) +
+      (att === "high" ? 0.3 : att === "low" ? -0.6 : 0)
+    );
   }
   if (position === "CDM") {
-    return (def === "high" ? 2.2 : def === "low" ? -2.5 : 0.5) + (att === "med" ? 0.5 : 0);
+    return (
+      (def === "high" ? 2.4 : def === "low" ? -2.4 : 0) +
+      (att === "high" ? -2.0 : att === "low" ? 0.8 : 0)
+    );
   }
-  // CM, LM, RM, LB, RB
-  if (att === "high" && def === "high") return 2.5;
-  if (att === "high" || def === "high") return 1.2;
-  if (att === "low" && def === "low") return -2.5;
+  if (position === "LB" || position === "RB") {
+    return (
+      (def === "high" ? 1.5 : def === "low" ? -2.0 : 0) +
+      (att === "high" ? -0.7 : 0)
+    );
+  }
+  if (position === "CB") {
+    return (
+      (def === "high" ? 4.0 : def === "low" ? -4.0 : 0) +
+      (att === "high" ? -2.2 : att === "low" ? 0.8 : 0)
+    );
+  }
   return 0;
 }
 
 /**
  * Compute internal FC Mobile meta score for a player at a specific position.
+ * Derived purely from base card stats, PlayStyles, weak foot, skill moves,
+ * work rates, and physical profile (mirroring FCMHub Hub Rating).
  * Higher score = higher rank (#1, #2, #3...).
  */
 export function computePositionMetaScore(
@@ -582,9 +690,7 @@ export function computePositionMetaScore(
   position: RankedPosition,
 ): number {
   const baseStats = computeWeightedStats(player.stats, position, player.rating);
-  const ovrAnchor = player.rating * 0.22;
   const psBonus = computePlayStyleBonus(player.playStyles, position);
-  const traitBonus = computeTraitBonus(player.traits, position);
   const wfSmBonus = computeWeakFootAndSkillMovesBonus(
     player.weakFoot,
     player.skillMovesLevel,
@@ -596,21 +702,30 @@ export function computePositionMetaScore(
     player.workRateDef,
     position,
   );
-  return (
-    baseStats * 0.78 +
-    ovrAnchor +
-    psBonus +
-    traitBonus +
-    wfSmBonus +
-    heightBonus +
-    workRateBonus
-  );
+  return baseStats + psBonus + wfSmBonus + heightBonus + workRateBonus;
 }
 
-/** Dedup key for identical tradeable/untradeable twin cards of the same release. */
+/**
+ * Dedup key for identical tradeable/untradeable twin cards of the same release.
+ * Includes programName, PlayStyle signature, and summary stat signature so
+ * distinct releases sharing the same programId (e.g. TOTS Ultimate vs TOTS
+ * Premium Nominee) are never collapsed into each other.
+ */
 function twinGroupKey(player: RankablePlayerRow, slot: RankedPosition): string {
   const prog = player.eventProgramId ?? player.programId ?? "";
-  return `${slot}|${player.name.toLowerCase()}|${player.rating}|${prog}`;
+  const progName = (player.programName ?? "").trim().toLowerCase();
+  const psSig = [...player.playStyles]
+    .map((ps) => `${(ps.key ?? ps.name ?? ps.id).toUpperCase()}:${ps.level ?? 1}`)
+    .sort()
+    .join(",");
+  const byKey = new Map<string, number>();
+  for (const s of player.stats) {
+    byKey.set(s.key.toLowerCase(), s.value);
+  }
+  const avgSig = ["avg1", "avg2", "avg3", "avg4", "avg5", "avg6"]
+    .map((k) => byKey.get(k) ?? "")
+    .join(",");
+  return `${slot}|${player.name.toLowerCase()}|${player.rating}|${prog}|${progName}|${psSig}|${avgSig}`;
 }
 
 export type PositionRankingsSnapshot = {

@@ -361,6 +361,23 @@ export function BestRankingsView({
                 type="button"
                 onClick={() =>
                   navigate({
+                    styleLevel: state.styleLevel === 3 ? undefined : 3,
+                    page: 1,
+                  })
+                }
+                className={cn(
+                  "rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors",
+                  state.styleLevel === 3
+                    ? "border-purple-500 bg-purple-500/15 text-purple-600 dark:text-purple-300"
+                    : "hover:bg-muted text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {m.bestFilterPs3}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  navigate({
                     auctionable: state.auctionable ? undefined : true,
                     page: 1,
                   })
@@ -482,8 +499,7 @@ export function BestRankingsView({
                         {p.heightCm && <span>{p.heightCm}cm</span>}
                         {p.playStyles.length > 0 && (
                           <span className="text-foreground/80 font-medium">
-                            {p.playStyles.length}{" "}
-                            {locale === "vi" ? "Phong cách" : "PlayStyle"}
+                            {p.playStyles.length} PlayStyle
                           </span>
                         )}
                       </div>

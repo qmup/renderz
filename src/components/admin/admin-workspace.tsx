@@ -615,7 +615,7 @@ export function AdminWorkspace({
             </CardTitle>
             <CardDescription>
               Nhập mật khẩu <code className="text-xs">ADMIN_SECRET</code> để sửa
-              nhanh OVR, chỉ số, Phong cách chơi, Chỉ số ẩn và thẻ độc quyền VN.
+              nhanh OVR, chỉ số, PlayStyle, Chỉ số ẩn và thẻ độc quyền VN.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -845,7 +845,7 @@ export function AdminWorkspace({
                             )}
                             {item.playStyles.length > 0 && (
                               <Badge variant="outline" className="h-4 px-1.5 text-[10px]">
-                                {item.playStyles.length} Phong cách
+                                {item.playStyles.length} PlayStyle
                               </Badge>
                             )}
                           </div>
@@ -870,7 +870,7 @@ export function AdminWorkspace({
                 <code className="bg-muted rounded px-1.5 py-0.5 text-xs">
                   24055985
                 </code>
-                ) để sửa nhanh OVR, Phong cách chơi, Chỉ số ẩn và chỉ số gốc.
+                ) để sửa nhanh OVR, PlayStyle, Chỉ số ẩn và chỉ số gốc.
               </CardContent>
             ) : (
               <CardContent className="flex flex-col gap-5 pt-5">
@@ -965,7 +965,7 @@ export function AdminWorkspace({
                         }
                       />
                       <span>
-                        Áp dụng đồng thời OVR / Phong cách chơi / Chỉ số ẩn / Chỉ số cho{" "}
+                        Áp dụng đồng thời OVR / PlayStyle / Chỉ số ẩn / Chỉ số cho{" "}
                         <strong className="font-mono">
                           #{selected.siblings[0]!.id}
                         </strong>{" "}

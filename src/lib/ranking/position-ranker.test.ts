@@ -121,4 +121,156 @@ describe("position-ranker", () => {
       { position: "LW", rank: 1, isAlt: true, totalInPosition: 1 },
     ]);
   });
+
+  it("keeps distinct variants in the same program separate (e.g. TOTS Ultimate vs TOTS Nominee)", () => {
+    const oliseUltimate = makePlayer({
+      id: "24044704",
+      name: "Michael Olise",
+      rating: 120,
+      position: "RW",
+      programId: "PROGRAM_TOTS26",
+      programName: "TOTS 26 Ultimate Player",
+      auctionable: false,
+      weakFoot: "5★",
+      skillMovesLevel: "5★",
+      stats: [
+        { key: "avg1", value: 156 },
+        { key: "avg2", value: 147 },
+        { key: "avg3", value: 149 },
+        { key: "avg4", value: 155 },
+      ],
+      playStyles: [
+        { id: "187923184", key: "PLAYSTYLE_FINESSE_SHOT", level: 2 },
+        { id: "1012306335", key: "PLAYSTYLE_TRICKSTER", level: 1 },
+      ],
+    });
+    const oliseNomineeTradeable = makePlayer({
+      id: "24035919",
+      name: "Michael Olise",
+      rating: 120,
+      position: "RW",
+      programId: "PROGRAM_TOTS26",
+      programName: "TOTS 26 Premium Nominee Player",
+      auctionable: true,
+      weakFoot: "4★",
+      skillMovesLevel: "4★",
+      stats: [
+        { key: "avg1", value: 149 },
+        { key: "avg2", value: 140 },
+        { key: "avg3", value: 144 },
+        { key: "avg4", value: 148 },
+      ],
+      playStyles: [],
+    });
+
+    const snap = buildPositionRankingsSnapshot([
+      oliseNomineeTradeable,
+      oliseUltimate,
+    ]);
+    expect(snap.primaryByPosition.RW.map((e) => e.player.id)).toEqual([
+      "24044704",
+      "24035919",
+    ]);
+  });
+
+  it("weights Deflector strongly above Rush Out on GK and caps height at 200cm", () => {
+    const vds = makePlayer({
+      id: "30917314",
+      name: "Edwin van der Sar",
+      rating: 120,
+      position: "GK",
+      heightCm: 197,
+      stats: [
+        { key: "gkd", value: 156 },
+        { key: "gkp", value: 157 },
+        { key: "han", value: 158 },
+        { key: "ref", value: 157 },
+        { key: "gkk", value: 153 },
+        { key: "rea", value: 156 },
+      ],
+      playStyles: [
+        { id: "1", key: "PLAYSTYLE_DEFLECTOR", level: 2 },
+        { id: "2", key: "PLAYSTYLE_SUPER_RUSH", level: 1 },
+      ],
+    });
+    const koller = makePlayer({
+      id: "30924706",
+      name: "Jan Koller",
+      rating: 122,
+      position: "GK",
+      heightCm: 202,
+      stats: [
+        { key: "gkd", value: 155 },
+        { key: "gkp", value: 153 },
+        { key: "han", value: 156 },
+        { key: "ref", value: 154 },
+        { key: "gkk", value: 146 },
+        { key: "rea", value: 152 },
+      ],
+      playStyles: [{ id: "2", key: "PLAYSTYLE_SUPER_RUSH", level: 2 }],
+    });
+    expect(computePositionMetaScore(vds, "GK")).toBeGreaterThan(
+      computePositionMetaScore(koller, "GK"),
+    );
+  });
+
+  it("rewards Anticipate and Accelerator on CB without over-penalizing agile CB height", () => {
+    const cannavaro = makePlayer({
+      id: "30922828",
+      name: "Fabio Cannavaro",
+      rating: 123,
+      position: "CB",
+      heightCm: 176,
+      workRateAtt: "PlayerInfo_WorkRate_Low",
+      workRateDef: "PlayerInfo_WorkRate_High",
+      stats: [
+        { key: "awr", value: 163 },
+        { key: "mrk", value: 162 },
+        { key: "stt", value: 162 },
+        { key: "slt", value: 164 },
+        { key: "spd", value: 147 },
+        { key: "acc", value: 150 },
+        { key: "str", value: 155 },
+        { key: "jmp", value: 153 },
+        { key: "hea", value: 154 },
+        { key: "agg", value: 148 },
+        { key: "rea", value: 155 },
+        { key: "agi", value: 149 },
+      ],
+      playStyles: [
+        { id: "1", key: "PLAYSTYLE_STAND_TACKLE_MASTER", level: 2 },
+        { id: "2", key: "PLAYSTYLE_ACCELERATOR", level: 1 },
+      ],
+    });
+    const stam = makePlayer({
+      id: "30918604",
+      name: "Jaap Stam",
+      rating: 120,
+      position: "CB",
+      heightCm: 191,
+      workRateAtt: "PlayerInfo_WorkRate_Med",
+      workRateDef: "PlayerInfo_WorkRate_High",
+      stats: [
+        { key: "awr", value: 156 },
+        { key: "mrk", value: 157 },
+        { key: "stt", value: 158 },
+        { key: "slt", value: 158 },
+        { key: "spd", value: 145 },
+        { key: "acc", value: 146 },
+        { key: "str", value: 157 },
+        { key: "jmp", value: 150 },
+        { key: "hea", value: 157 },
+        { key: "agg", value: 155 },
+        { key: "rea", value: 140 },
+        { key: "agi", value: 130 },
+      ],
+      playStyles: [
+        { id: "3", key: "PLAYSTYLE_INTIMIDATOR", level: 2 },
+        { id: "4", key: "PLAYSTYLE_AERIAL_DEFENSE", level: 1 },
+      ],
+    });
+    expect(computePositionMetaScore(cannavaro, "CB")).toBeGreaterThan(
+      computePositionMetaScore(stam, "CB"),
+    );
+  });
 });

@@ -128,12 +128,12 @@ export function PlayStyleTraitPicker({
 
   return (
     <div className="flex flex-col gap-5">
-      {/* Phong cách chơi (PlayStyles) */}
+      {/* PlayStyle */}
       <div className="flex flex-col gap-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-sm font-semibold">
-              Phong cách chơi ({playStyles.length})
+              PlayStyle ({playStyles.length})
             </h3>
             <p className="text-muted-foreground text-xs">
               Bấm ô bên dưới để xoay nhanh: Tắt → Cấp 1 (Bạc) → Cấp 2 (Vàng) → Tắt.
@@ -142,7 +142,7 @@ export function PlayStyleTraitPicker({
           <Input
             value={psSearch}
             onChange={(e) => setPsSearch(e.target.value)}
-            placeholder="Tìm phong cách chơi..."
+            placeholder="Tìm PlayStyle..."
             className="h-8 w-48 text-xs"
           />
         </div>

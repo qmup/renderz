@@ -104,7 +104,7 @@ const en = {
   back: "Back",
   stats: "Stats",
   statsMissing: "Detailed stats are not in the catalog yet for this player.",
-  playStyles: "Play styles",
+  playStyles: "PlayStyle",
   level: (level: number) => `Level ${level}`,
   hiddenStats: "Hidden stats",
   traitFallback: (id: string) => `Trait ${id}`,
@@ -276,6 +276,7 @@ const en = {
   bestSearchPlaceholder: "Find a player's rank…",
   bestFilterAllOvr: "All OVR",
   bestFilterPs2: "PlayStyle Lv 2+",
+  bestFilterPs3: "PlayStyle Lv 3",
   bestFilterInShop: "In Star Signings",
   bestShowing: (shown: number, total: number) =>
     `Showing ${formatNumber(shown, "en")} of ${formatNumber(total, "en")}`,
@@ -394,7 +395,7 @@ const vi: Messages = {
   back: "Quay lại",
   stats: "Chỉ số",
   statsMissing: "Danh mục chưa có chỉ số chi tiết cho cầu thủ này.",
-  playStyles: "Phong cách chơi",
+  playStyles: "PlayStyle",
   level: (level: number) =>
     level === 1
       ? "Cấp 1 (Bạc)"
@@ -418,7 +419,7 @@ const vi: Messages = {
   staleBody: (when: string, version: number) =>
     `Đã tải ${when} · parser v${version}. Hãy làm mới bằng ingest khi hàng đợi trống.`,
   devParserNote: (version: number) =>
-    `Parser v${version}. Chỉ số chi tiết dùng tên nhóm đầy đủ (Pace, Shooting, …). Nhãn phong cách chơi và chỉ số ẩn lấy từ trang cầu thủ RenderZ công khai.`,
+    `Parser v${version}. Chỉ số chi tiết dùng tên nhóm đầy đủ (Pace, Shooting, …). Nhãn PlayStyle và chỉ số ẩn lấy từ trang cầu thủ RenderZ công khai.`,
   columnPlayer: "Cầu thủ",
   columnUpdated: "Cập nhật",
   columnMarketRefresh: "Làm mới thị trường",
@@ -564,7 +565,7 @@ const vi: Messages = {
   draftEmptyList: "Hiện chưa có gói Chiêu Mộ nào đang diễn ra hoặc sắp tới.",
   bestTitle: "Xếp hạng theo vị trí",
   bestSubtitle:
-    "Xếp hạng meta từng vị trí dựa trên chỉ số gốc, Phong cách chơi, chân không thuận, động tác kỹ thuật, xu hướng thi đấu và thể hình.",
+    "Xếp hạng meta từng vị trí dựa trên chỉ số gốc, PlayStyle, chân không thuận, động tác kỹ thuật, xu hướng thi đấu và thể hình.",
   bestPositionsCount: "12 Vị trí",
   bestCardsRanked: (count: number, pos: string) =>
     `${formatNumber(count, "vi")} thẻ ${pos}`,
@@ -573,7 +574,8 @@ const vi: Messages = {
   bestIncludeAlt: "Bao gồm vị trí phụ",
   bestSearchPlaceholder: "Tìm thứ hạng cầu thủ…",
   bestFilterAllOvr: "Mọi OVR",
-  bestFilterPs2: "Phong cách Cấp 2+",
+  bestFilterPs2: "PlayStyle Cấp 2+",
+  bestFilterPs3: "PlayStyle Cấp 3",
   bestFilterInShop: "Hợp Đồng Ngôi Sao",
   bestShowing: (shown: number, total: number) =>
     `Đang hiện ${formatNumber(shown, "vi")} trên ${formatNumber(total, "vi")}`,
