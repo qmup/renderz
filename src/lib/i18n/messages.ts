@@ -307,8 +307,8 @@ const en = {
   codesCopy: "Copy",
   codesCopied: "Copied",
   codesOpenPortal: "Garena VN",
-  codesRefresh: "Check for new codes",
-  codesRefreshing: "Checking…",
+  codesRefresh: "Sync",
+  codesRefreshing: "Syncing…",
   codesUpdatedAt: (date: string) => `Last updated ${date}`,
   codesSyncedAt: (time: string) => `Auto-synced from FCMHub VN · Last checked ${time}`,
   codesSyncAddedToast: (added: number) =>
@@ -635,8 +635,8 @@ const vi: Messages = {
   codesCopy: "Sao chép",
   codesCopied: "Đã sao chép",
   codesOpenPortal: "Garena VN",
-  codesRefresh: "Kiểm tra mã mới",
-  codesRefreshing: "Đang kiểm tra…",
+  codesRefresh: "Đồng bộ",
+  codesRefreshing: "Đang đồng bộ…",
   codesUpdatedAt: (date: string) => `Cập nhật lần cuối ${date}`,
   codesSyncedAt: (time: string) => `Tự động đồng bộ từ FCMHub VN · Kiểm tra lúc ${time}`,
   codesSyncAddedToast: (added: number) =>
