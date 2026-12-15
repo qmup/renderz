@@ -1,6 +1,11 @@
 import { MarketRefresh } from '@/components/players/market-refresh';
-import { displayLabel, formatStarRating } from '@/lib/display';
+import {
+  displayFootLabel,
+  displayWorkRateLabel,
+  formatStarRating,
+} from '@/lib/display';
 import type { Player } from '@/lib/domain/player';
+import type { Locale } from '@/lib/i18n/locale';
 import { messages, type Messages } from '@/lib/i18n/messages';
 import { getLocale } from '@/lib/i18n/server';
 
@@ -9,7 +14,11 @@ type BioItem = {
   value?: string;
 };
 
-function itemsFromPlayer(player: Player, copy: Messages): BioItem[] {
+function itemsFromPlayer(
+  player: Player,
+  copy: Messages,
+  locale: Locale,
+): BioItem[] {
   return [
     { label: copy.birthday, value: player.birthday },
     {
@@ -26,7 +35,7 @@ function itemsFromPlayer(player: Player, copy: Messages): BioItem[] {
     {
       label: copy.feet,
       value: (() => {
-        const foot = displayLabel(player.foot);
+        const foot = displayFootLabel(player.foot, locale);
         const weak = formatStarRating(player.weakFoot);
         if (foot && weak) {
           return `${foot} / ${weak}`;
@@ -42,15 +51,16 @@ function itemsFromPlayer(player: Player, copy: Messages): BioItem[] {
       label: copy.workRates,
       value:
         player.workRateAtt || player.workRateDef
-          ? `${displayLabel(player.workRateAtt) ?? '—'} / ${displayLabel(player.workRateDef) ?? '—'}`
+          ? `${displayWorkRateLabel(player.workRateAtt, locale) ?? '—'} / ${displayWorkRateLabel(player.workRateDef, locale) ?? '—'}`
           : undefined,
     },
   ];
 }
 
 export async function PlayerBio({ player }: { player: Player }) {
-  const copy = messages[await getLocale()];
-  const items = itemsFromPlayer(player, copy);
+  const locale = await getLocale();
+  const copy = messages[locale];
+  const items = itemsFromPlayer(player, copy, locale);
 
   return (
     <section className="flex flex-col gap-3">

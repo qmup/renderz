@@ -27,6 +27,12 @@ export async function SiteHeader() {
         <div className="flex items-center gap-2 sm:gap-3">
           <HeaderControls />
           <Link
+            href="/best"
+            className="text-foreground hover:text-foreground/80 inline-flex items-center text-sm font-medium whitespace-nowrap"
+          >
+            {copy.bestNav}
+          </Link>
+          <Link
             href="/drafts"
             className="text-foreground hover:text-foreground/80 inline-flex items-center text-sm font-medium whitespace-nowrap"
           >

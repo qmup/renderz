@@ -1,4 +1,12 @@
 import { CURRENT_PARSE_VERSION } from '@/lib/catalog/parse-version';
+import {
+  translateFoot,
+  translatePlayStyleName,
+  translateSkillName,
+  translateTraitName,
+  translateWorkRate,
+} from '@/lib/i18n/fcm-vi';
+import type { Locale } from '@/lib/i18n/locale';
 
 export const STALE_AFTER_MS = 24 * 60 * 60 * 1000;
 
@@ -130,22 +138,51 @@ export function formatFetchedRelative(ms: number, locale = 'en'): string {
   return vi ? `${days} ngày trước` : `${days}d ago`;
 }
 
-export function displayPlayStyleLabel(style: {
-  name?: string;
-  key?: string;
-}): string | undefined {
+export function displayPlayStyleLabel(
+  style: {
+    name?: string;
+    key?: string;
+  },
+  locale: Locale = 'en',
+): string | undefined {
   return (
-    displayLabel(style.name) ?? humanizePrefixedKey(style.key, 'PLAYSTYLE_')
+    translatePlayStyleName(style, locale) ??
+    displayLabel(style.name) ??
+    humanizePrefixedKey(style.key, 'PLAYSTYLE_')
   );
 }
 
-export function displayTraitLabel(trait: {
-  name?: string;
-  key?: string;
-}): string | undefined {
+export function displayTraitLabel(
+  trait: {
+    id?: string;
+    name?: string;
+    key?: string;
+  },
+  locale: Locale = 'en',
+): string | undefined {
   return (
-    displayLabel(trait.name) ?? humanizePrefixedKey(trait.key, 'traits_title_')
+    translateTraitName(trait, locale) ??
+    displayLabel(trait.name) ??
+    humanizePrefixedKey(trait.key, 'traits_title_')
   );
+}
+
+export function displaySkillLabel(name: string, locale: Locale = 'en'): string {
+  return translateSkillName(name, locale);
+}
+
+export function displayFootLabel(
+  value?: string,
+  locale: Locale = 'en',
+): string | undefined {
+  return translateFoot(displayLabel(value), locale);
+}
+
+export function displayWorkRateLabel(
+  value?: string,
+  locale: Locale = 'en',
+): string | undefined {
+  return translateWorkRate(displayLabel(value), locale);
 }
 
 export function formatCoinAmount(value: number, locale = 'en'): string {

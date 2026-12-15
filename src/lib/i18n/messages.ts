@@ -5,6 +5,7 @@ const en = {
   metaDescription:
     "Personal read-only FC Mobile player catalog. The browser talks only to this origin.",
   brand: "FC Mobile catalog",
+  bestNav: "Rankings",
   draftsNav: "Draft",
   followingNav: "Following",
   playersTitle: "Players",
@@ -263,6 +264,29 @@ const en = {
   draftEndsIn: (time: string) => `${time} left`,
   draftStartsIn: (time: string) => `Starts in ${time}`,
   draftEmptyList: "No active or upcoming drafts right now.",
+  bestTitle: "Best by Position",
+  bestSubtitle:
+    "Meta position rankings from base card attributes, PlayStyles, weak foot, skill moves, work rates, and physical profile.",
+  bestPositionsCount: "12 Positions",
+  bestCardsRanked: (count: number, pos: string) =>
+    `${formatNumber(count, "en")} ${pos} cards`,
+  bestPitchLabel: "Position",
+  bestQuickFilters: "Quick filters",
+  bestIncludeAlt: "Include alternate positions",
+  bestSearchPlaceholder: "Find a player's rank…",
+  bestFilterAllOvr: "All OVR",
+  bestFilterPs2: "PlayStyle Lv 2+",
+  bestFilterInShop: "In Star Signings",
+  bestShowing: (shown: number, total: number) =>
+    `Showing ${formatNumber(shown, "en")} of ${formatNumber(total, "en")}`,
+  bestEmpty: "No ranked cards match these filters.",
+  bestAltBadge: "ALT",
+  bestRankHeading: (pos: string) => `Best ${pos}`,
+  bestPositionRankTitle: "Position ranking",
+  bestRankOfTotal: (rank: number, total: number) =>
+    `#${formatNumber(rank, "en")} / ${formatNumber(total, "en")}`,
+  bestAltShort: "Alt",
+  bestResetFilters: "Reset filters",
 };
 
 export type Messages = typeof en;
@@ -272,6 +296,7 @@ const vi: Messages = {
   metaDescription:
     "Danh mục cầu thủ FC Mobile chỉ đọc. Trình duyệt chỉ gọi đúng nguồn này.",
   brand: "Danh mục FC Mobile",
+  bestNav: "Xếp hạng",
   draftsNav: "Chiêu Mộ",
   followingNav: "Theo dõi",
   playersTitle: "Cầu thủ",
@@ -363,18 +388,25 @@ const vi: Messages = {
   bio: "Tiểu sử",
   birthday: "Ngày sinh",
   heightWeight: "Chiều cao / Cân nặng",
-  feet: "Chân thuận / Chân yếu",
-  skillMoves: "Kỹ năng rê bóng",
-  workRates: "Cường độ thi đấu",
+  feet: "Chân thuận / Chân không thuận",
+  skillMoves: "Động tác kỹ thuật",
+  workRates: "Xu hướng thi đấu",
   back: "Quay lại",
   stats: "Chỉ số",
   statsMissing: "Danh mục chưa có chỉ số chi tiết cho cầu thủ này.",
   playStyles: "Phong cách chơi",
-  level: (level: number) => `Cấp ${level}`,
+  level: (level: number) =>
+    level === 1
+      ? "Cấp 1 (Bạc)"
+      : level === 2
+        ? "Cấp 2 (Vàng)"
+        : level === 3
+          ? "Cấp 3 (Tím)"
+          : `Cấp ${level}`,
   hiddenStats: "Chỉ số ẩn",
-  traitFallback: (id: string) => `Đặc điểm ${id}`,
+  traitFallback: (id: string) => `Chỉ số ẩn ${id}`,
   auctionable: "Giao dịch được",
-  untradeable: "Không giao dịch",
+  untradeable: "Không giao dịch được",
   rateLimitedTitle: "Tạm dừng làm mới vì giới hạn tần suất nguồn",
   rateLimitedBefore: "Đang hiện bản danh mục gần nhất. Thử lại sau",
   rateLimitedAfter: "Ingest dùng khoảng một yêu cầu mỗi giây.",
@@ -393,7 +425,7 @@ const vi: Messages = {
   noMarketRefresh: "Không có lần làm mới thị trường",
   nextMarketRefresh: (when: string) => `Lần làm mới thị trường tiếp theo, ${when}`,
   altPositions: "Vị trí phụ",
-  priceUnavailable: "Chưa có giá Star Signings",
+  priceUnavailable: "Chưa có giá Hợp Đồng Ngôi Sao",
   sell: "Bán",
   marketRefresh: "Làm mới thị trường",
   atTime: (time: string) => `lúc ${time}`,
@@ -430,20 +462,20 @@ const vi: Messages = {
   pagination: "phân trang",
   close: "Đóng",
   morePages: "Thêm trang",
-  selectRank: "Chọn Rank",
-  resetRank: "Đặt lại rank",
+  selectRank: "Chọn Hạng",
+  resetRank: "Đặt lại hạng",
   rankBase: "Gốc",
-  rankOption: (rank: number) => (rank === 0 ? "Rank 0 (Gốc)" : `Rank ${rank}`),
+  rankOption: (rank: number) => (rank === 0 ? "Hạng 0 (Gốc)" : `Hạng ${rank}`),
   skillPointsToSpend: (remaining: number, total: number) =>
     total > 0
       ? `Điểm kỹ năng còn lại: ${remaining} / ${total}`
       : `Điểm kỹ năng còn lại: ${remaining}`,
-  skills: "Kỹ năng",
+  skills: "Phân bổ kỹ năng",
   resetSkills: "Đặt lại kỹ năng",
-  skillLevelShort: (level: number) => `LVL ${level}`,
+  skillLevelShort: (level: number) => `Cấp ${level}`,
   skillUnlocksAfter: (skillName: string, level: number) =>
-    `Mở khóa sau khi ${skillName} đạt LVL ${level}.`,
-  skillRequiresRankHint: "Chọn Rank (1–6) để có điểm nâng kỹ năng.",
+    `Mở khóa sau khi ${skillName} đạt Cấp ${level}.`,
+  skillRequiresRankHint: "Chọn Hạng (1–6) để có điểm nâng kỹ năng.",
   editSkillTitle: (name: string) => `Nâng kỹ năng ${name}`,
   skillAcquired: "Đã nâng",
   skillAvailable: "Có thể nâng",
@@ -451,13 +483,13 @@ const vi: Messages = {
   skillClickToRemove: "Bấm để gỡ",
   skillPositions: "Vị trí mở khóa",
   skillPointsCost: (cost: number) => `${cost} điểm`,
-  selectTraining: "Chọn Training",
+  selectTraining: "Chọn Huấn luyện",
   resetTraining: "Đặt lại",
-  trainingMinLabel: "Level 0",
+  trainingMinLabel: "Cấp 0",
   trainingMinSub: "Tối thiểu",
-  trainingMaxLabel: "Level 30",
+  trainingMaxLabel: "Cấp 30",
   trainingMaxSub: "Tối đa",
-  trainingLevelBadge: (level: number) => `Training ${level}`,
+  trainingLevelBadge: (level: number) => `Huấn luyện ${level}`,
   draftsTitle: "Mô phỏng Chiêu Mộ",
   draftsSubtitle:
     "Mô phỏng mở gói Chiêu Mộ FC Mobile với đúng tỉ lệ từng nhóm, lịch tăng dần Nhóm A và bảo đảm ở lượt 10 / 70.",
@@ -530,6 +562,29 @@ const vi: Messages = {
   draftEndsIn: (time: string) => `${time} còn lại`,
   draftStartsIn: (time: string) => `${time} nữa bắt đầu`,
   draftEmptyList: "Hiện chưa có gói Chiêu Mộ nào đang diễn ra hoặc sắp tới.",
+  bestTitle: "Xếp hạng theo vị trí",
+  bestSubtitle:
+    "Xếp hạng meta từng vị trí dựa trên chỉ số gốc, Phong cách chơi, chân không thuận, động tác kỹ thuật, xu hướng thi đấu và thể hình.",
+  bestPositionsCount: "12 Vị trí",
+  bestCardsRanked: (count: number, pos: string) =>
+    `${formatNumber(count, "vi")} thẻ ${pos}`,
+  bestPitchLabel: "Chọn vị trí",
+  bestQuickFilters: "Bộ lọc nhanh",
+  bestIncludeAlt: "Bao gồm vị trí phụ",
+  bestSearchPlaceholder: "Tìm thứ hạng cầu thủ…",
+  bestFilterAllOvr: "Mọi OVR",
+  bestFilterPs2: "Phong cách Cấp 2+",
+  bestFilterInShop: "Hợp Đồng Ngôi Sao",
+  bestShowing: (shown: number, total: number) =>
+    `Đang hiện ${formatNumber(shown, "vi")} trên ${formatNumber(total, "vi")}`,
+  bestEmpty: "Không có thẻ nào khớp bộ lọc này.",
+  bestAltBadge: "PHỤ",
+  bestRankHeading: (pos: string) => `Top ${pos} hay nhất`,
+  bestPositionRankTitle: "Thứ hạng theo vị trí",
+  bestRankOfTotal: (rank: number, total: number) =>
+    `#${formatNumber(rank, "vi")} / ${formatNumber(total, "vi")}`,
+  bestAltShort: "Phụ",
+  bestResetFilters: "Đặt lại lọc",
 };
 
 export const messages: Record<Locale, Messages> = { en, vi };

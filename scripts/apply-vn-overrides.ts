@@ -35,6 +35,8 @@ import {
   computeTotalStats,
   expandPlayerOverrides,
   mergeStatOverrides,
+  normalizePlayStyles,
+  normalizeTraits,
   parseVnOverridesConfig,
   resolveTargetVnRating,
   type CustomPlayerEntry,
@@ -296,7 +298,9 @@ function hasOnlyUnhide(entry: PlayerOverrideEntry): boolean {
     entry.auctionable === undefined &&
     entry.programId === undefined &&
     entry.programName === undefined &&
-    entry.stats === undefined
+    entry.stats === undefined &&
+    entry.playStyles === undefined &&
+    entry.traits === undefined
   );
 }
 
@@ -447,6 +451,8 @@ async function main() {
         eventProgramId: players.eventProgramId,
         stats: players.stats,
         totalStats: players.totalStats,
+        playStyles: players.playStyles,
+        traits: players.traits,
       })
       .from(players)
       .where(inArray(players.id, overrideIds));
@@ -521,6 +527,20 @@ async function main() {
           patch.stats = merged;
           patch.totalStats = totalStats;
           changes.push(`stats(${Object.keys(entry.stats).length})`);
+        }
+      }
+      if (entry.playStyles !== undefined) {
+        const normalized = normalizePlayStyles(entry.playStyles);
+        if (JSON.stringify(normalized) !== JSON.stringify(row.playStyles ?? [])) {
+          patch.playStyles = normalized;
+          changes.push(`playStyles(${normalized.length})`);
+        }
+      }
+      if (entry.traits !== undefined) {
+        const normalized = normalizeTraits(entry.traits);
+        if (JSON.stringify(normalized) !== JSON.stringify(row.traits ?? [])) {
+          patch.traits = normalized;
+          changes.push(`traits(${normalized.length})`);
         }
       }
       if (entry.hidden === true && row.archivedAt === null) {

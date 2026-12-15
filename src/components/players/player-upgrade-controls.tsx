@@ -11,7 +11,9 @@ import { PlayerImage } from '@/components/players/player-image';
 import { RankSpriteIcon } from '@/components/players/rank-sprite-icon';
 import { usePreferences } from '@/components/providers/preferences-provider';
 import { Badge } from '@/components/ui/badge';
+import { displaySkillLabel } from '@/lib/display';
 import { skillImageKind, type SkillNode } from '@/lib/domain/player';
+import type { Locale } from '@/lib/i18n/locale';
 import { statLabel } from '@/lib/stats';
 import {
   getSkillStates,
@@ -257,15 +259,22 @@ export function PlayerUpgradeControls({
   );
 }
 
-function skillTooltip(skill: SkillViewState): string | undefined {
+function skillTooltip(
+  skill: SkillViewState,
+  locale: Locale,
+  levelText: (level: number) => string,
+): string | undefined {
+  const localizedName = displaySkillLabel(skill.name, locale);
   const maxLvl = skill.levelsState[skill.levelsState.length - 1];
   if (!maxLvl) {
     return undefined;
   }
   const boosts = Object.entries(maxLvl.abilityModifiers)
-    .map(([key, bonus]) => `${statLabel(key)} +${bonus}`)
+    .map(([key, bonus]) => `${statLabel(key, locale)} +${bonus}`)
     .join(', ');
-  return boosts ? `${skill.name} (LVL ${maxLvl.level}): ${boosts}` : skill.name;
+  return boosts
+    ? `${localizedName} (${levelText(maxLvl.level)}): ${boosts}`
+    : localizedName;
 }
 
 function SkillTile({
@@ -277,15 +286,16 @@ function SkillTile({
   skill: SkillViewState;
   onClick: () => void;
 }) {
-  const { m: copy } = usePreferences();
+  const { locale, m: copy } = usePreferences();
   const iconKind = skillImageKind(skill.id);
   const upgraded = skill.currentLevel > 0;
   const locked = skill.isDisabled && !upgraded;
+  const localizedName = displaySkillLabel(skill.name, locale);
 
   const footerText =
     !skill.isRequirementMet && skill.requirement
       ? copy.skillUnlocksAfter(
-          skill.requirement.skillName,
+          displaySkillLabel(skill.requirement.skillName, locale),
           skill.requirement.level,
         )
       : copy.skillLevelShort(skill.currentLevel);
@@ -295,7 +305,7 @@ function SkillTile({
       type="button"
       disabled={locked}
       onClick={onClick}
-      title={skillTooltip(skill)}
+      title={skillTooltip(skill, locale, copy.skillLevelShort)}
       aria-pressed={upgraded}
       className={cn(
         'group relative flex min-h-32 flex-col items-center justify-between overflow-hidden rounded-xl border text-center transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring',
@@ -331,7 +341,7 @@ function SkillTile({
           )}
         </div>
         <span className="line-clamp-2 text-[11px] leading-tight font-semibold">
-          {skill.name}
+          {localizedName}
         </span>
       </div>
 

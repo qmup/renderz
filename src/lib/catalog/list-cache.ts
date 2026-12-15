@@ -5,9 +5,22 @@ const FACET_TTL_MS = 60_000;
 const LIST_CACHE_MAX = 32;
 
 type ListEntry = { at: number; value: PlayerListResult };
+type ListCacheStore = {
+  lists: Map<string, ListEntry>;
+  facetResults: Map<string, { at: number; value: PlayerListFacets }>;
+};
 
-const lists = new Map<string, ListEntry>();
-const facetResults = new Map<string, { at: number; value: PlayerListFacets }>();
+const globalStore = globalThis as typeof globalThis & {
+  __fcvnListCache?: ListCacheStore;
+};
+const store: ListCacheStore =
+  globalStore.__fcvnListCache ??
+  (globalStore.__fcvnListCache = {
+    lists: new Map<string, ListEntry>(),
+    facetResults: new Map<string, { at: number; value: PlayerListFacets }>(),
+  });
+const lists = store.lists;
+const facetResults = store.facetResults;
 
 export function readPlayerListCache(
   key: string,

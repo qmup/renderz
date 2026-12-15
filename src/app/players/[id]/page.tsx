@@ -9,6 +9,7 @@ import {
   PlayerHiddenStats,
   PlayerPlayStyles,
 } from '@/components/players/player-icon-lists';
+import { PlayerRankBadges } from '@/components/players/player-rank-badges';
 import { StarSigningsPrice } from '@/components/players/star-signings-price';
 import { Separator } from '@/components/ui/separator';
 import { resolveCardTextColors } from '@/lib/catalog/card-name-color';
@@ -178,6 +179,7 @@ export default async function PlayerDetailPage({
             sell={player.starSigningsSell}
           />
         }
+        rankingSlot={<PlayerRankBadges playerId={player.id} />}
         playStylesSlot={
           <PlayerPlayStyles
             playerId={player.id}

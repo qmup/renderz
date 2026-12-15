@@ -3,9 +3,14 @@ import { z } from "zod";
 import {
   PLAYER_ID_PATTERN,
   playerIdSchema,
+  playerTraitSchema,
+  playStyleSchema,
+  sortPlayStylesByLevelDesc,
   type AvailableImageKind,
   type Player,
   type PlayerStat,
+  type PlayerTrait,
+  type PlayStyle,
 } from "@/lib/domain/player";
 import { STAT_LABELS } from "@/lib/stats";
 
@@ -26,7 +31,11 @@ export const playerOverrideEntrySchema = z.object({
   programId: z.string().min(1).optional(),
   programName: z.string().min(1).optional(),
   stats: statOverridesSchema.optional(),
-  /** Optional sibling card ID (e.g. tradeable/untradeable pair) to receive the same OVR/stats. */
+  /** Full replacement list of PlayStyles (level 1 = Silver, 2 = Gold). */
+  playStyles: z.array(playStyleSchema).optional(),
+  /** Full replacement list of Traits. */
+  traits: z.array(playerTraitSchema).optional(),
+  /** Optional sibling card ID (e.g. tradeable/untradeable pair) to receive the same OVR/stats/playStyles. */
   pairId: z.string().regex(PLAYER_ID_PATTERN).optional(),
 });
 export type PlayerOverrideEntry = z.infer<typeof playerOverrideEntrySchema>;
@@ -73,6 +82,8 @@ export const customPlayerEntrySchema = z.object({
   ratingColor: hexColorSchema.optional(),
   positionColor: hexColorSchema.optional(),
   stats: statOverridesSchema.optional(),
+  playStyles: z.array(playStyleSchema).optional(),
+  traits: z.array(playerTraitSchema).optional(),
   images: customPlayerImagesSchema.optional(),
 });
 export type CustomPlayerEntry = z.infer<typeof customPlayerEntrySchema>;
@@ -173,6 +184,31 @@ export function expandPlayerOverrides(
   return map;
 }
 
+/** Normalize PlayStyles (dedupe by id keeping highest level, sorted gold -> silver). */
+export function normalizePlayStyles(styles: readonly PlayStyle[]): PlayStyle[] {
+  const byId = new Map<string, PlayStyle>();
+  for (const style of styles) {
+    const prev = byId.get(style.id);
+    if (!prev || (style.level ?? 0) >= (prev.level ?? 0)) {
+      byId.set(style.id, {
+        ...prev,
+        ...style,
+      });
+    }
+  }
+  return sortPlayStylesByLevelDesc([...byId.values()]);
+}
+
+/** Normalize Traits (dedupe by id preserving order). */
+export function normalizeTraits(traits: readonly PlayerTrait[]): PlayerTrait[] {
+  const byId = new Map<string, PlayerTrait>();
+  for (const trait of traits) {
+    const prev = byId.get(trait.id);
+    byId.set(trait.id, { ...prev, ...trait });
+  }
+  return [...byId.values()];
+}
+
 /** Build a complete `Player` domain object for a custom VN-only card (optionally cloned from an existing player). */
 export function buildCustomVnPlayer(
   entry: CustomPlayerEntry,
@@ -215,8 +251,14 @@ export function buildCustomVnPlayer(
     stats,
     totalStats: computeTotalStats(stats) ?? base?.totalStats,
     metaRating: base?.metaRating,
-    traits: base?.traits ?? [],
-    playStyles: base?.playStyles ?? [],
+    traits:
+      entry.traits !== undefined
+        ? normalizeTraits(entry.traits)
+        : (base?.traits ?? []),
+    playStyles:
+      entry.playStyles !== undefined
+        ? normalizePlayStyles(entry.playStyles)
+        : (base?.playStyles ?? []),
     skills: base?.skills ?? [],
     relatedCardIds: base?.relatedCardIds ?? [],
     starSigningsBuy: undefined,

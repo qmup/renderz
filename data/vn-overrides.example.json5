@@ -9,10 +9,18 @@
     // "PROGRAM_RV27": -1,
   },
 
-  // 2) Per-card exact overrides (OVR, stats, position, hidden, pairId)
+  // 2) Per-card exact overrides (OVR, stats, position, playStyles, traits, hidden, pairId)
   playerOverrides: {
-    // Example: Maguire Shapeshifter (+1 OVR on VN vs Global, applies to tradeable + untradeable pair)
-    // "24055985": { rating: 123, pairId: "24055986" },
+    // Example: Maguire Shapeshifter (2 PlayStyles + custom traits/stats on VN vs Global)
+    // "24055985": {
+    //   rating: 122,
+    //   playStyles: [
+    //     { id: "12683081", level: 2, key: "PLAYSTYLE_AERIAL_DEFENSE", name: "Precision Header" },
+    //     { id: "1880083842", level: 1, key: "PLAYSTYLE_INTIMIDATOR", name: "Bruiser" },
+    //   ],
+    //   traits: [{ id: "13", key: "traits_title_13", name: "Finesse Shot" }],
+    //   pairId: "24055986",
+    // },
     // Example: Davies Shapeshifter (-1 OVR on VN vs Global)
     // "24055901": { rating: 122, pairId: "24055902" },
   },

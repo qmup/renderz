@@ -19,6 +19,7 @@ export function PlayerDetailInteractive({
   overlayColors,
   loopSrc,
   priceSlot,
+  rankingSlot,
   playStylesSlot,
   bioSlot,
   hiddenStatsSlot,
@@ -28,6 +29,7 @@ export function PlayerDetailInteractive({
   overlayColors: { name: string; rating: string; position: string };
   loopSrc?: string;
   priceSlot: ReactNode;
+  rankingSlot?: ReactNode;
   playStylesSlot: ReactNode;
   bioSlot: ReactNode;
   hiddenStatsSlot: ReactNode;
@@ -123,6 +125,7 @@ export function PlayerDetailInteractive({
               <Badge variant="outline">{copy.untradeable}</Badge>
             ) : null}
           </div>
+          {rankingSlot}
           {playStylesSlot}
         </div>
       </header>

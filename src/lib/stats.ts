@@ -1,4 +1,10 @@
 import type { PlayerStat } from "@/lib/domain/player";
+import {
+  GK_STAT_GROUP_NAME_VI,
+  STAT_GROUP_NAME_VI,
+  STAT_LABELS_VI,
+} from "@/lib/i18n/fcm-vi";
+import type { Locale } from "@/lib/i18n/locale";
 
 /** FIFA Mobile / RenderZ listing order. Confirmed against public cards (e.g. Osimhen). */
 export const GROUP_STAT_ORDER = [
@@ -168,8 +174,12 @@ export const STAT_LABELS: Readonly<Record<string, string>> = {
   gkk: "GK Kicking",
 };
 
-export function statLabel(key: string): string {
-  return STAT_LABELS[key.toLowerCase()] ?? key.toUpperCase();
+export function statLabel(key: string, locale: Locale = "en"): string {
+  const normalized = key.toLowerCase();
+  if (locale === "vi") {
+    return STAT_LABELS_VI[normalized] ?? STAT_LABELS[normalized] ?? key.toUpperCase();
+  }
+  return STAT_LABELS[normalized] ?? key.toUpperCase();
 }
 
 export type GroupStat = {
@@ -206,12 +216,12 @@ export function groupStatsFromPlayerStats(stats: PlayerStat[]): GroupStat[] {
 export function groupDetailStats(
   stats: PlayerStat[],
   position?: string,
+  locale: Locale = "en",
 ): DetailStatGroup[] {
   const byKey = new Map(stats.map((stat) => [stat.key, stat]));
-  const definitions =
-    position?.toUpperCase() === "GK"
-      ? GK_DETAIL_STAT_GROUPS
-      : DETAIL_STAT_GROUPS;
+  const isGk = position?.toUpperCase() === "GK";
+  const definitions = isGk ? GK_DETAIL_STAT_GROUPS : DETAIL_STAT_GROUPS;
+  const groupNamesVi = isGk ? GK_STAT_GROUP_NAME_VI : STAT_GROUP_NAME_VI;
   return definitions.flatMap((group) => {
     const header = byKey.get(group.key);
     if (!header) {
@@ -222,13 +232,19 @@ export function groupDetailStats(
       if (!stat) {
         return [];
       }
-      return [{ key: child.key, label: child.label, value: stat.value }];
+      return [
+        {
+          key: child.key,
+          label: locale === "vi" ? (STAT_LABELS_VI[child.key] ?? child.label) : child.label,
+          value: stat.value,
+        },
+      ];
     });
     return [
       {
         key: group.key,
         label: group.label,
-        name: group.name,
+        name: locale === "vi" ? (groupNamesVi[group.key] ?? group.name) : group.name,
         value: header.value,
         children,
       },

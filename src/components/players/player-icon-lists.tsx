@@ -19,9 +19,10 @@ export async function PlayerPlayStyles({
   styles: PlayStyle[];
   compact?: boolean;
 }) {
-  const copy = messages[await getLocale()];
+  const locale = await getLocale();
+  const copy = messages[locale];
   const items = sortPlayStylesByLevelDesc(styles).flatMap((style) => {
-    const label = displayPlayStyleLabel(style);
+    const label = displayPlayStyleLabel(style, locale);
     if (!label) {
       return [];
     }
@@ -29,7 +30,7 @@ export async function PlayerPlayStyles({
       {
         id: style.id,
         label,
-        description: style.description,
+        description: locale === 'vi' ? undefined : style.description,
         level: style.level,
         kind: playStyleImageKind(style.id, style.level),
       },
@@ -102,9 +103,10 @@ export async function PlayerHiddenStats({
   playerId: string;
   traits: PlayerTrait[];
 }) {
-  const copy = messages[await getLocale()];
+  const locale = await getLocale();
+  const copy = messages[locale];
   const items = traits.flatMap((trait) => {
-    const label = displayTraitLabel(trait) ?? copy.traitFallback(trait.id);
+    const label = displayTraitLabel(trait, locale) ?? copy.traitFallback(trait.id);
     return [
       {
         id: trait.id,

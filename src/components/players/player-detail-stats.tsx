@@ -63,8 +63,8 @@ export function PlayerDetailStats({
   deltas?: Readonly<Record<string, number>>;
   className?: string;
 }) {
-  const { m: copy } = usePreferences();
-  const groups = groupDetailStats(stats, position);
+  const { locale, m: copy } = usePreferences();
+  const groups = groupDetailStats(stats, position, locale);
   if (groups.length === 0) {
     return <p className="text-muted-foreground text-sm">{copy.statsMissing}</p>;
   }

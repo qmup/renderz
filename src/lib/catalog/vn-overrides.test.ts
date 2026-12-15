@@ -3,6 +3,8 @@ import {
   buildCustomVnPlayer,
   expandPlayerOverrides,
   mergeStatOverrides,
+  normalizePlayStyles,
+  normalizeTraits,
   parseVnOverridesConfig,
   resolveTargetVnRating,
 } from "@/lib/catalog/vn-overrides";
@@ -141,5 +143,47 @@ describe("vn-overrides", () => {
     expect(custom.availableImageKinds).toEqual(["composite", "flag", "club"]);
     expect(custom.stats.find((s) => s.key === "avg1")?.value).toBe(153);
     expect(custom.stats.find((s) => s.key === "spd")?.value).toBe(149);
+  });
+
+  it("normalizes and overrides playStyles (gold above silver) and traits", () => {
+    const styles = normalizePlayStyles([
+      { id: "1880083842", level: 1, name: "Bruiser" },
+      { id: "12683081", level: 2, name: "Precision Header" },
+      { id: "1880083842", level: 2, name: "Bruiser" },
+    ]);
+    expect(styles).toEqual([
+      { id: "12683081", level: 2, name: "Precision Header" },
+      { id: "1880083842", level: 2, name: "Bruiser" },
+    ]);
+
+    const traits = normalizeTraits([
+      { id: "13", name: "Finesse Shot" },
+      { id: "13", key: "traits_title_13", name: "Finesse Shot" },
+      { id: "7", name: "Dives Into Tackles" },
+    ]);
+    expect(traits).toEqual([
+      { id: "13", key: "traits_title_13", name: "Finesse Shot" },
+      { id: "7", name: "Dives Into Tackles" },
+    ]);
+
+    const cfg = parseVnOverridesConfig(`{
+      playerOverrides: {
+        "24055985": {
+          rating: 122,
+          playStyles: [
+            { id: "12683081", level: 2, name: "Precision Header" },
+            { id: "1880083842", level: 1, name: "Bruiser" },
+          ],
+          traits: [{ id: "13", name: "Finesse Shot" }],
+          pairId: "24055986",
+        },
+      },
+    }`);
+    const expanded = expandPlayerOverrides(cfg);
+    expect(expanded.get("24055985")?.playStyles).toHaveLength(2);
+    expect(expanded.get("24055986")?.playStyles).toHaveLength(2);
+    expect(expanded.get("24055986")?.traits).toEqual([
+      { id: "13", name: "Finesse Shot" },
+    ]);
   });
 });
