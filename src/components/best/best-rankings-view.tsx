@@ -201,7 +201,7 @@ export function BestRankingsView({
       {/* Main 2-column layout */}
       <div className="grid gap-5 lg:grid-cols-[270px_1fr] lg:items-start">
         {/* Left sidebar: Tactical Pitch + Quick Filters */}
-        <aside className="flex flex-col gap-4 lg:sticky lg:top-4">
+        <aside className="flex flex-col gap-4 lg:sticky lg:top-16">
           {/* Football Pitch selector (Desktop) */}
           <div className="bg-card hidden flex-col gap-2.5 rounded-xl border p-3.5 lg:flex">
             <div className="text-muted-foreground text-[11px] font-semibold tracking-wider uppercase">
