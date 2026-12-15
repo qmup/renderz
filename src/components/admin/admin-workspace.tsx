@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
+  ArrowRight,
   Check,
   ExternalLink,
   Eye,
@@ -164,6 +165,14 @@ export function AdminWorkspace({
     sample: Array<{
       id: string;
       name: string;
+      cardName?: string;
+      position?: string;
+      auctionable?: boolean;
+      availableImageKinds?: AvailableImageKind[];
+      nameColor?: string;
+      ratingColor?: string;
+      positionColor?: string;
+      playStyles?: PlayStyle[];
       programId?: string;
       from: number;
       to: number;
@@ -1207,7 +1216,7 @@ export function AdminWorkspace({
         const offsetOptions = [-5, -4, -3, -2, -1, 1, 2, 3, 4, 5];
 
         return (
-          <Card className="max-w-3xl">
+          <Card className="max-w-4xl">
             <CardHeader>
               <CardTitle className="text-base">
                 Chỉnh lệch OVR hàng loạt theo Sự kiện
@@ -1377,26 +1386,131 @@ export function AdminWorkspace({
               </div>
 
               {batchResult && (
-                <div className="bg-muted/40 flex flex-col gap-2 rounded-lg border p-3 text-xs">
-                  <div className="font-semibold">
-                    {batchResult.dryRun ? "Kết quả xem trước" : "Đã áp dụng"} (
-                    {batchResult.programIds.length} sự kiện ·{" "}
-                    {batchResult.offset === 0
-                      ? "Reset OVR gốc"
-                      : batchResult.offset > 0
-                        ? `+${batchResult.offset} OVR`
-                        : `${batchResult.offset} OVR`}
-                    ): Tổng {batchResult.totalInProgram} thẻ · Cập nhật:{" "}
-                    {batchResult.updated} · Khôi phục: {batchResult.restored}
+                <div className="bg-muted/40 flex flex-col gap-3 rounded-lg border p-3.5 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="font-semibold">
+                      {batchResult.dryRun ? "Kết quả xem trước" : "Đã áp dụng"} (
+                      {batchResult.programIds.length} sự kiện ·{" "}
+                      {batchResult.offset === 0
+                        ? "Reset OVR gốc"
+                        : batchResult.offset > 0
+                          ? `+${batchResult.offset} OVR`
+                          : `${batchResult.offset} OVR`}
+                      ): Tổng {batchResult.totalInProgram} thẻ · Cập nhật:{" "}
+                      {batchResult.updated} · Khôi phục: {batchResult.restored}
+                    </div>
+                    {batchResult.sample.length > 0 && (
+                      <span className="text-muted-foreground text-[11px]">
+                        {batchResult.sample.length} thẻ OVR cao nhất đại diện
+                      </span>
+                    )}
                   </div>
                   {batchResult.sample.length > 0 && (
-                    <ul className="text-muted-foreground space-y-0.5 font-mono">
-                      {batchResult.sample.map((row) => (
-                        <li key={row.id}>
-                          #{row.id} {row.name}: {row.from} → {row.to}
-                        </li>
-                      ))}
-                    </ul>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {batchResult.sample.map((row) => {
+                        const delta = row.to - row.from;
+                        const deltaLabel =
+                          delta > 0
+                            ? `+${delta}`
+                            : delta < 0
+                              ? `${delta}`
+                              : "0";
+                        const kinds = row.availableImageKinds ?? [];
+                        const displayName = row.cardName ?? row.name;
+                        return (
+                          <div
+                            key={row.id}
+                            className="bg-card flex flex-col gap-2.5 rounded-xl border p-3"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="min-w-0 flex-1">
+                                <Link
+                                  href={`/players/${row.id}`}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="hover:text-primary block truncate text-xs font-bold transition-colors"
+                                >
+                                  {row.name}
+                                </Link>
+                                <div className="text-muted-foreground mt-0.5 flex items-center gap-1.5 font-mono text-[10px]">
+                                  <span>#{row.id}</span>
+                                  {row.position && (
+                                    <Badge
+                                      variant="secondary"
+                                      className="h-4 px-1 font-sans text-[10px] font-semibold"
+                                    >
+                                      {row.position}
+                                    </Badge>
+                                  )}
+                                </div>
+                              </div>
+                              <Badge
+                                variant="outline"
+                                className={
+                                  delta > 0
+                                    ? "border-emerald-500/50 bg-emerald-500/10 font-mono text-[11px] font-bold text-emerald-600 dark:text-emerald-400"
+                                    : delta < 0
+                                      ? "border-amber-500/50 bg-amber-500/10 font-mono text-[11px] font-bold text-amber-600 dark:text-amber-300"
+                                      : "font-mono text-[11px]"
+                                }
+                              >
+                                {row.from} → {row.to} ({deltaLabel})
+                              </Badge>
+                            </div>
+
+                            <div className="flex items-center justify-center gap-3 pt-0.5">
+                              {/* Before card */}
+                              <div className="flex flex-col items-center gap-1">
+                                <span className="text-muted-foreground text-[10px] font-semibold tracking-wider uppercase">
+                                  Trước · {row.from}
+                                </span>
+                                <div className="w-[100px] opacity-85">
+                                  <PlayerCardArt
+                                    id={row.id}
+                                    kinds={kinds}
+                                    displayName={displayName}
+                                    rating={row.from}
+                                    position={row.position}
+                                    auctionable={row.auctionable}
+                                    nameColor={row.nameColor}
+                                    ratingColor={row.ratingColor}
+                                    positionColor={row.positionColor}
+                                    playStyles={row.playStyles}
+                                    size={100}
+                                  />
+                                </div>
+                              </div>
+
+                              <div className="text-muted-foreground flex flex-col items-center gap-1 pt-4">
+                                <ArrowRight className="size-4" />
+                              </div>
+
+                              {/* After card */}
+                              <div className="flex flex-col items-center gap-1">
+                                <span className="text-primary text-[10px] font-semibold tracking-wider uppercase">
+                                  Sau · {row.to}
+                                </span>
+                                <div className="w-[100px]">
+                                  <PlayerCardArt
+                                    id={row.id}
+                                    kinds={kinds}
+                                    displayName={displayName}
+                                    rating={row.to}
+                                    position={row.position}
+                                    auctionable={row.auctionable}
+                                    nameColor={row.nameColor}
+                                    ratingColor={row.ratingColor}
+                                    positionColor={row.positionColor}
+                                    playStyles={row.playStyles}
+                                    size={100}
+                                  />
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
                   )}
                 </div>
               )}
