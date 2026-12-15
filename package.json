@@ -18,7 +18,8 @@
     "catalog:backfill-colors": "caffeinate -dims npx tsx --env-file=.env.local scripts/backfill-card-colors.ts",
     "catalog:backfill-events": "npx tsx --env-file=.env.local scripts/backfill-event-programs.ts",
     "catalog:reparse": "caffeinate -dims npx tsx --env-file=.env.local scripts/reparse-catalog.ts",
-    "vn:apply": "npx tsx --env-file=.env.local scripts/apply-vn-overrides.ts"
+    "vn:apply": "npx tsx --env-file=.env.local scripts/apply-vn-overrides.ts",
+    "codes:sync": "npx tsx --env-file=.env.local scripts/sync-codes.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1152.0",

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Heart, Sparkles, Trophy, Users } from "lucide-react";
+import { Gift, Heart, Sparkles, Trophy, Users } from "lucide-react";
 import { useFollowedPlayerIds } from "@/components/players/followed-players";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { cn } from "@/lib/utils";
@@ -25,6 +25,7 @@ export function SiteNav({ variant }: { variant: "desktop" | "mobile" }) {
     (pathname === "/" || pathname.startsWith("/players")) && !isFollowing;
   const isBest = pathname.startsWith("/best");
   const isDrafts = pathname.startsWith("/drafts");
+  const isCodes = pathname.startsWith("/codes");
 
   const items: NavItem[] = [
     {
@@ -44,6 +45,12 @@ export function SiteNav({ variant }: { variant: "desktop" | "mobile" }) {
       label: m.draftsNav,
       active: isDrafts,
       icon: Sparkles,
+    },
+    {
+      href: "/codes",
+      label: m.codesNav,
+      active: isCodes,
+      icon: Gift,
     },
     {
       href: "/players/following",
@@ -79,6 +86,7 @@ export function SiteNav({ variant }: { variant: "desktop" | "mobile" }) {
                 className={cn(
                   "size-3.5 shrink-0",
                   item.href === "/best" && item.active && "text-amber-500",
+                  item.href === "/codes" && item.active && "text-emerald-500",
                   item.href === "/players/following" &&
                     (item.count ?? 0) > 0 &&
                     "text-rose-500",
@@ -100,7 +108,7 @@ export function SiteNav({ variant }: { variant: "desktop" | "mobile" }) {
   return (
     <nav
       aria-label="Primary"
-      className="border-border/70 grid grid-cols-4 border-t sm:hidden"
+      className="border-border/70 grid grid-cols-5 border-t sm:hidden"
     >
       {items.map((item) => {
         const Icon = item.icon;
@@ -110,7 +118,7 @@ export function SiteNav({ variant }: { variant: "desktop" | "mobile" }) {
             href={item.href}
             aria-current={item.active ? "page" : undefined}
             className={cn(
-              "relative flex h-10 items-center justify-center gap-1 px-1 text-xs font-medium whitespace-nowrap transition-colors",
+              "relative flex h-10 items-center justify-center gap-1 px-0.5 text-[11px] font-medium whitespace-nowrap transition-colors",
               item.active
                 ? "text-foreground font-semibold"
                 : "text-muted-foreground hover:text-foreground",
@@ -121,6 +129,7 @@ export function SiteNav({ variant }: { variant: "desktop" | "mobile" }) {
               className={cn(
                 "size-3.5 shrink-0",
                 item.href === "/best" && item.active && "text-amber-500",
+                item.href === "/codes" && item.active && "text-emerald-500",
                 item.href === "/players/following" &&
                   (item.count ?? 0) > 0 &&
                   "text-rose-500",

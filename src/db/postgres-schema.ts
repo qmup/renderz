@@ -121,6 +121,38 @@ export const followSyncs = pgTable("follow_syncs", {
   updatedAt: bigint("updated_at", { mode: "number" }).notNull(),
 });
 
+export type RedeemCodeStatus = "active" | "expired";
+
+export const redeemCodes = pgTable(
+  "redeem_codes",
+  {
+    code: text("code").primaryKey(),
+    sourceId: text("source_id"),
+    reward: text("reward").notNull().default(""),
+    link: text("link"),
+    status: text("status").$type<RedeemCodeStatus>().notNull().default("active"),
+    startsAt: bigint("starts_at", { mode: "number" }),
+    endsAt: bigint("ends_at", { mode: "number" }),
+    sourceUpdatedAt: bigint("source_updated_at", { mode: "number" }),
+    firstSeenAt: bigint("first_seen_at", { mode: "number" }).notNull(),
+    syncedAt: bigint("synced_at", { mode: "number" }).notNull(),
+  },
+  (table) => [
+    index("idx_redeem_codes_status").on(table.status),
+    index("idx_redeem_codes_source_updated_at").on(table.sourceUpdatedAt),
+  ],
+);
+
+export const redeemCodesSyncMeta = pgTable("redeem_codes_sync_meta", {
+  id: text("id").primaryKey(),
+  lastAttemptAt: bigint("last_attempt_at", { mode: "number" }),
+  lastSuccessAt: bigint("last_success_at", { mode: "number" }),
+  sourceUpdatedAt: bigint("source_updated_at", { mode: "number" }),
+  activeCount: integer("active_count").notNull().default(0),
+  expiredCount: integer("expired_count").notNull().default(0),
+  lastError: text("last_error"),
+});
+
 export const ingestJobs = pgTable(
   "ingest_jobs",
   {

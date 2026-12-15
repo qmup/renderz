@@ -33,6 +33,7 @@ import { ensurePlayerListIndexes } from "../src/db/player-list-indexes";
 import { ensurePlayerSearchIndex } from "../src/db/player-search";
 import { getPostgresDb } from "../src/db/postgres";
 import { ingestJobs, playerAssets, players } from "../src/db/postgres-schema";
+import { syncRedeemCodesFromFcmhub } from "../src/lib/codes/sync";
 import {
   BASE_CARD_SYNC_LIMIT,
   BASE_PROGRAM_GOLD,
@@ -612,6 +613,19 @@ async function main() {
   await ensurePlayerListIndexes(db);
   const cleared = await clearOpenJobs("discovery");
   console.log(`clearedPendingDiscovery=${cleared}`);
+
+  try {
+    const codeSync = await syncRedeemCodesFromFcmhub({
+      force: true,
+      ignoreCooldown: true,
+    });
+    console.log(
+      `codes sync synced=${codeSync.synced} active=${codeSync.activeCount} expired=${codeSync.expiredCount} added=${codeSync.added} updated=${codeSync.updated}` +
+        (codeSync.error ? ` error=${codeSync.error}` : ""),
+    );
+  } catch (error) {
+    console.warn(`codes sync warning: ${describeError(error)}`);
+  }
 
   const uploadTotals = { uploaded: 0, requiredFailed: 0 };
   const uploadSlice = (replacePlayerArt: boolean) => async (since: number) => {
