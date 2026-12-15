@@ -1,0 +1,59 @@
+{
+  // FC Mobile VN Overrides & Custom VN-Only Players
+  // Copy this file to data/vn-overrides.json, edit, then run:
+  //   npm run vn:apply -- --dry-run
+  //   npm run vn:apply -- --apply
+
+  // 1) Program-wide OVR offsets (idempotent via vn_base_rating, never double-applied)
+  programOvrOffsets: {
+    // "PROGRAM_RV27": -1,
+  },
+
+  // 2) Per-card exact overrides (OVR, stats, position, hidden, pairId)
+  playerOverrides: {
+    // Example: Maguire Shapeshifter (+1 OVR on VN vs Global, applies to tradeable + untradeable pair)
+    // "24055985": { rating: 123, pairId: "24055986" },
+    // Example: Davies Shapeshifter (-1 OVR on VN vs Global)
+    // "24055901": { rating: 122, pairId: "24055902" },
+  },
+
+  // 3) Soft-hide Global-only cards that do not exist on FC Mobile VN (sets archived_at)
+  hiddenPlayerIds: [
+    // "30999999",
+  ],
+
+  // 4) VN-exclusive cards not on RenderZ (supports cloneFromId + 5-layer OR single composite image)
+  customPlayers: [
+    /*
+    {
+      id: "30917009",
+      slug: "gerrard",
+      cloneFromId: "30919783", // inherits bio, England flag, Icons club, traits, playStyles, base stats
+      rating: 123,
+      position: "CM",
+      altPositions: ["CDM"],
+      programId: "PROGRAM_ICONS",
+      programName: "Premier Legends Match Icon Player",
+      auctionable: true,
+      stats: {
+        // Override any of avg1..avg6 and detailed sub-stats (acc, spd, fin, lsa, sho, pos, vol, pen, ...)
+        avg1: 152,
+        avg2: 156,
+        avg3: 162,
+        avg4: 155,
+        avg5: 145,
+        avg6: 150,
+      },
+      images: {
+        // Option A (fastest): cloneArtFromId copies card/background/flag/club/league inside R2
+        cloneArtFromId: "30919783",
+        // Option B (1 full card PNG): compositeFile uploads player-art/30917009/composite.png
+        // compositeFile: "data/vn-art/30917009.png",
+        // Option C (custom layers): override only backgroundFile and/or cardFile
+        // backgroundFile: "data/vn-art/plm-bg.png",
+        // cardFile: "data/vn-art/30917009-card.png",
+      },
+    },
+    */
+  ],
+}

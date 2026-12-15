@@ -69,6 +69,9 @@ export const players = pgTable(
     fetchedAt: bigint("fetched_at", { mode: "number" }).notNull(),
     parseVersion: integer("parse_version").notNull(),
     discoveredAt: bigint("discovered_at", { mode: "number" }).notNull(),
+    vnBaseRating: integer("vn_base_rating"),
+    vnLockedAt: bigint("vn_locked_at", { mode: "number" }),
+    archivedAt: bigint("archived_at", { mode: "number" }),
     // Folded name/slug/card fields. Maintained in Postgres; see player-search.ts.
     searchText: text("search_text").generatedAlwaysAs(
       sql`player_search_text("name", "slug", "first_name", "last_name", "common_name", "card_name")`,
@@ -86,6 +89,8 @@ export const players = pgTable(
     index("idx_players_auctionable").on(table.auctionable),
     index("idx_players_added_at").on(table.addedAt),
     index("idx_players_fetched_at").on(table.fetchedAt),
+    index("idx_players_vn_locked_at").on(table.vnLockedAt),
+    index("idx_players_archived_at").on(table.archivedAt),
     index("idx_players_rating_name").on(table.rating, table.name),
     index("idx_players_search_trgm").using(
       "gin",

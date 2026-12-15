@@ -382,13 +382,18 @@ export function comparePlayers(
       return b.name.localeCompare(a.name) || a.id.localeCompare(b.id);
     case "fetched_desc":
       return b.fetchedAt - a.fetchedAt || b.rating - a.rating || a.id.localeCompare(b.id);
-    case "rating_desc":
-      return b.rating - a.rating || a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
     case "added_desc":
-    default:
       return (
         addedSortKey(b.addedAt) - addedSortKey(a.addedAt) ||
         b.rating - a.rating ||
+        a.name.localeCompare(b.name) ||
+        a.id.localeCompare(b.id)
+      );
+    case "rating_desc":
+    default:
+      return (
+        b.rating - a.rating ||
+        addedSortKey(b.addedAt) - addedSortKey(a.addedAt) ||
         a.name.localeCompare(b.name) ||
         a.id.localeCompare(b.id)
       );

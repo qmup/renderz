@@ -57,6 +57,24 @@ npm run catalog:verify
 
 Prints how many players are stored. It does not delete older players.
 
+## FC Mobile VN overrides & custom cards
+
+To maintain FC Mobile VN (Garena) differences on top of the nightly RenderZ sync without scraping:
+
+1. Copy [`data/vn-overrides.example.json5`](data/vn-overrides.example.json5) to `data/vn-overrides.json5` and edit:
+   - `programOvrOffsets`: idempotent per-program OVR offset relative to `vn_base_rating` (e.g. `"PROGRAM_RV27": -1`; set `0` to restore).
+   - `playerOverrides`: per-card OVR, position, stats, `auctionable`, `hidden`, and `pairId` sibling propagation.
+   - `hiddenPlayerIds`: soft-archive Global-only cards (`archived_at`) so they disappear from `/players` while preserving bookmarks/Following.
+   - `customPlayers`: VN-exclusive cards absent from RenderZ (supports `cloneFromId`, 5-layer uploads, single-file `compositeFile`, or zero-file `cloneArtFromId` R2 copy).
+2. Preview and apply:
+
+```bash
+npm run vn:apply -- --file=data/vn-overrides.json5 --dry-run
+npm run vn:apply -- --file=data/vn-overrides.json5 --apply
+```
+
+Any player modified or created via `vn:apply` is stamped with `vn_locked_at` so `scripts/scheduled-catalog-sync.ts` will never overwrite it back to Global OVR/stats.
+
 ## Card text colors
 
 The name, rating, and position colors on a card are RenderZ `animation.colors` (white when absent). The detail parser stores them. To realign every stored card with RenderZ:

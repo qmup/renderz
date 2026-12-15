@@ -80,9 +80,10 @@ export function PlayerCardArt({
   const loopFrames = loopKind ? cardLoopMaxFramesFromKind(loopKind) : undefined;
   const showLoop =
     loopKind !== undefined && loopFrames !== undefined && loopFrames > 0;
-  const showStack = has('background') || has('card') || showLoop;
-  const showBackground = has('background');
-  const showLeague = has('league');
+  const showComposite = has('composite');
+  const showStack = showComposite || has('background') || has('card') || showLoop;
+  const showBackground = !showComposite && has('background');
+  const showLeague = !showComposite && has('league');
   const badges = fm23BadgeLayout(showLeague);
   const badge = Math.round((size * FM23_LAYOUT.nation.width) / FM23_CARD_SIZE);
   const cardName = displayName?.trim();
@@ -113,6 +114,18 @@ export function PlayerCardArt({
         className,
       )}
     >
+      {showComposite ? (
+        <PlayerImage
+          id={id}
+          kind="composite"
+          alt={cardName ?? ''}
+          width={size}
+          height={size}
+          hideOnError
+          priority={priority}
+          className="absolute inset-0 h-full w-full object-contain"
+        />
+      ) : null}
       {showBackground ? (
         <PlayerImage
           id={id}
@@ -125,7 +138,7 @@ export function PlayerCardArt({
           className="absolute inset-0 h-full w-full"
         />
       ) : null}
-      {showLoop && loopKind && loopFrames ? (
+      {!showComposite && showLoop && loopKind && loopFrames ? (
         <CardLoopCanvas
           playerId={id}
           kind={loopKind}
@@ -133,7 +146,7 @@ export function PlayerCardArt({
           src={loopSrc}
         />
       ) : null}
-      {has('card') ? (
+      {!showComposite && has('card') ? (
         <PlayerImage
           id={id}
           kind="card"
@@ -146,7 +159,7 @@ export function PlayerCardArt({
         />
       ) : null}
 
-      {rating !== undefined ? (
+      {!showComposite && rating !== undefined ? (
         <div
           className="font-card pointer-events-none absolute z-10 flex items-center justify-center leading-none font-bold"
           style={{ ...fm23BoxStyle(FM23_LAYOUT.rating), color: ratingFill }}
@@ -154,7 +167,7 @@ export function PlayerCardArt({
           {rating}
         </div>
       ) : null}
-      {position ? (
+      {!showComposite && position ? (
         <div
           className="font-card pointer-events-none absolute z-10 flex items-center justify-center text-center leading-none font-bold uppercase"
           style={{ ...fm23BoxStyle(FM23_LAYOUT.position), color: positionFill }}
@@ -163,17 +176,17 @@ export function PlayerCardArt({
         </div>
       ) : null}
 
-      {overlayStyles.length > 0 ? (
+      {!showComposite && overlayStyles.length > 0 ? (
         <PlayStyleRail playerId={id} styles={overlayStyles} size={size} />
       ) : null}
 
-      {cardName ? <CardName name={cardName} color={nameColor} /> : null}
+      {!showComposite && cardName ? <CardName name={cardName} color={nameColor} /> : null}
 
-      {auctionable === false ? (
+      {!showComposite && auctionable === false ? (
         <UntradeableMark playerId={id} size={size} label={m.untradeable} />
       ) : null}
 
-      {has('flag') ? (
+      {!showComposite && has('flag') ? (
         <PlayerImage
           id={id}
           kind="flag"
@@ -197,7 +210,7 @@ export function PlayerCardArt({
           style={fm23BoxStyle(badges.league)}
         />
       ) : null}
-      {has('club') ? (
+      {!showComposite && has('club') ? (
         <PlayerImage
           id={id}
           kind="club"

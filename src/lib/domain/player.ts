@@ -44,6 +44,7 @@ export const PLAYER_CARD_IMAGE_KINDS = [
   'flag',
   'club',
   'league',
+  'composite',
 ] as const;
 
 /** Listing / card-art layers, including the league crest on live frames. */

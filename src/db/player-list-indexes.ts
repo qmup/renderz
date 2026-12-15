@@ -10,6 +10,10 @@ const RETIRED_INDEXES = ["idx_players_added_utc_day"] as const;
 
 const LIST_INDEXES: ReadonlyArray<{ name: string; ddl: string }> = [
   {
+    name: "idx_players_rating_added_desc",
+    ddl: `create index concurrently if not exists idx_players_rating_added_desc on players (rating desc, added_at desc nulls last, name asc, id asc)`,
+  },
+  {
     name: "idx_players_added_desc",
     ddl: `create index concurrently if not exists idx_players_added_desc on players (added_at desc nulls last, rating desc, name asc, id asc)`,
   },
@@ -40,6 +44,14 @@ const LIST_INDEXES: ReadonlyArray<{ name: string; ddl: string }> = [
   {
     name: "idx_players_fetched_at",
     ddl: `create index concurrently if not exists idx_players_fetched_at on players (fetched_at desc, rating desc, id asc)`,
+  },
+  {
+    name: "idx_players_vn_locked_at",
+    ddl: `create index concurrently if not exists idx_players_vn_locked_at on players (vn_locked_at)`,
+  },
+  {
+    name: "idx_players_archived_at",
+    ddl: `create index concurrently if not exists idx_players_archived_at on players (archived_at)`,
   },
 ];
 

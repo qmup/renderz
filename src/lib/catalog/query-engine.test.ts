@@ -37,7 +37,7 @@ describe("normalizePlayerListQuery", () => {
     const query = normalizePlayerListQuery({});
     expect(query.page).toBe(1);
     expect(query.pageSize).toBe(24);
-    expect(query.sort).toBe("added_desc");
+    expect(query.sort).toBe("rating_desc");
     expect(query.q).toBe("");
   });
 
@@ -302,9 +302,45 @@ describe("paginateItems", () => {
 });
 
 describe("comparePlayers", () => {
-  it("sorts by rating desc then name", () => {
-    const a = summary({ id: "1", name: "B", rating: 90 });
-    const b = summary({ id: "2", name: "A", rating: 90 });
+  it("rating_desc: sorts by rating desc, then newer addedAt, then name", () => {
+    const older = summary({
+      id: "1",
+      name: "Alpha",
+      rating: 120,
+      addedAt: Date.parse("2026-09-01T12:00:00.000Z"),
+    });
+    const newer = summary({
+      id: "2",
+      name: "Zeta",
+      rating: 120,
+      addedAt: Date.parse("2026-10-01T12:00:00.000Z"),
+    });
+    const missingAdded = summary({
+      id: "3",
+      name: "AAA",
+      rating: 120,
+    });
+    const higher = summary({
+      id: "4",
+      name: "LowAddedHighOvr",
+      rating: 121,
+      addedAt: Date.parse("2025-01-01T00:00:00.000Z"),
+    });
+    const sorted = [missingAdded, older, newer, higher].sort((left, right) =>
+      comparePlayers(left, right, "rating_desc"),
+    );
+    expect(sorted.map((row) => row.name)).toEqual([
+      "LowAddedHighOvr",
+      "Zeta",
+      "Alpha",
+      "AAA",
+    ]);
+  });
+
+  it("rating_desc: equal rating and addedAt falls back to name asc", () => {
+    const same = Date.parse("2026-09-01T12:00:00.000Z");
+    const a = summary({ id: "1", name: "B", rating: 90, addedAt: same });
+    const b = summary({ id: "2", name: "A", rating: 90, addedAt: same });
     const sorted = [a, b].sort((left, right) =>
       comparePlayers(left, right, "rating_desc"),
     );

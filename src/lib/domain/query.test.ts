@@ -29,7 +29,7 @@ describe("player list search params", () => {
   it("parses empty params as defaults", () => {
     const query = playerListQueryFromSearchParams(new URLSearchParams());
     expect(query.page).toBe(1);
-    expect(query.sort).toBe("added_desc");
+    expect(query.sort).toBe("rating_desc");
     expect(query.q).toBe("");
     expect(query.view).toBe("list");
     expect(playerListQueryToSearchParams(query).get("sort")).toBeNull();

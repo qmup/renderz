@@ -357,6 +357,8 @@ async function refreshRecentPlayers(
         and(
           gte(players.addedAt, cutoff),
           lt(players.fetchedAt, startedAt),
+          isNull(players.vnLockedAt),
+          isNull(players.archivedAt),
           or(
             isNull(players.programId),
             notInArray(players.programId, [BASE_PROGRAM_GOLD, BASE_PROGRAM_SILVER]),
@@ -416,7 +418,8 @@ async function refreshDriftedPlayers(
         rating: players.rating,
         position: players.position,
       })
-      .from(players);
+      .from(players)
+      .where(and(isNull(players.vnLockedAt), isNull(players.archivedAt)));
     return new Map<string, StoredCardSummary>(
       rows.map((row) => [
         row.id,

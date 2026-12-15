@@ -6,6 +6,7 @@ import {
   eq,
   gte,
   inArray,
+  isNull,
   like,
   lt,
   lte,
@@ -192,7 +193,7 @@ function facetCacheKey(query: PlayerListQuery): string {
     ...query,
     page: 1,
     pageSize: 24,
-    sort: "added_desc",
+    sort: "rating_desc",
     view: "list",
   }).toString();
 }
@@ -276,13 +277,18 @@ function sqlOrderBy(sort: PlayerListQuery["sort"]) {
       return [desc(players.name), asc(players.id)];
     case "fetched_desc":
       return [desc(players.fetchedAt), desc(players.rating), asc(players.id)];
-    case "rating_desc":
-      return [desc(players.rating), asc(players.name), asc(players.id)];
     case "added_desc":
-    default:
       return [
         sql`${players.addedAt} desc nulls last`,
         desc(players.rating),
+        asc(players.name),
+        asc(players.id),
+      ];
+    case "rating_desc":
+    default:
+      return [
+        desc(players.rating),
+        sql`${players.addedAt} desc nulls last`,
         asc(players.name),
         asc(players.id),
       ];
@@ -318,7 +324,8 @@ export class PostgresPlayerCatalog implements PlayerCatalog {
         addedAt: players.addedAt,
         programId: players.programId,
       })
-      .from(players);
+      .from(players)
+      .where(isNull(players.archivedAt));
     return rows.map((row) => ({
       id: asPlayerId(row.id),
       slug: row.slug,
@@ -539,6 +546,7 @@ export class PostgresPlayerCatalog implements PlayerCatalog {
         ${players.leagueName} as league_name,
         count(*)::int as n
       from ${players}
+      where ${isNull(players.archivedAt)}
       group by grouping sets (
         (${players.programId}),
         (${players.eventProgramId}),
@@ -596,9 +604,9 @@ export class PostgresPlayerCatalog implements PlayerCatalog {
       value: string | null;
       n: number;
     }>(sql`
-      ${branch("programs", sql`${players.programId}`, sql`true`)}
+      ${branch("programs", sql`${players.programId}`, isNull(players.archivedAt))}
       union all
-      ${branch("programs", sql`${players.eventProgramId}`, sql`true`)}
+      ${branch("programs", sql`${players.eventProgramId}`, isNull(players.archivedAt))}
       union all
       ${branch(
         "positions",
@@ -671,7 +679,7 @@ export class PostgresPlayerCatalog implements PlayerCatalog {
     query: PlayerListQuery,
     omit: ReadonlySet<PlayerListFacetFilterKey> = new Set(),
   ): SQL | undefined {
-    const parts: SQL[] = [];
+    const parts: SQL[] = [isNull(players.archivedAt)];
     const q = playerSearchNeedle(query.q);
     if (q) {
       const pattern = `%${escapeLike(q)}%`;
@@ -738,7 +746,7 @@ export class PostgresPlayerCatalog implements PlayerCatalog {
           name: seed.name,
           rating: seed.rating,
         })
-        .where(eq(players.id, seed.id));
+        .where(and(eq(players.id, seed.id), isNull(players.vnLockedAt)));
       return;
     }
     const player = createSeedPlayer(seed, now, SEED_PARSE_VERSION);

@@ -40,7 +40,7 @@ export const playerListQuerySchema = z.object({
     .min(1)
     .max(PLAYER_LIST_MAX_PAGE_SIZE)
     .default(PLAYER_LIST_DEFAULT_PAGE_SIZE),
-  sort: playerSortSchema.default("added_desc"),
+  sort: playerSortSchema.default("rating_desc"),
   view: playerViewSchema.catch("list").default("list"),
   filters: playerListFiltersSchema.default({
     positions: [],
@@ -128,7 +128,7 @@ export function playerListQueryToSearchParams(query: PlayerListQuery): URLSearch
   if (query.pageSize !== PLAYER_LIST_DEFAULT_PAGE_SIZE) {
     params.set("pageSize", String(query.pageSize));
   }
-  if (query.sort !== "added_desc") {
+  if (query.sort !== "rating_desc") {
     params.set("sort", query.sort);
   }
   if (query.view === "grid") {

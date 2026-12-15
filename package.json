@@ -17,7 +17,8 @@
     "sync": "mkdir -p logs && set -o pipefail && caffeinate -dims npx tsx --env-file=.env.local scripts/scheduled-catalog-sync.ts 2>&1 | tee \"logs/catalog-sync-$(date +%Y%m%d-%H%M).log\"; status=$?; vercel cache invalidate --tag player-list --yes; exit $status",
     "catalog:backfill-colors": "caffeinate -dims npx tsx --env-file=.env.local scripts/backfill-card-colors.ts",
     "catalog:backfill-events": "npx tsx --env-file=.env.local scripts/backfill-event-programs.ts",
-    "catalog:reparse": "caffeinate -dims npx tsx --env-file=.env.local scripts/reparse-catalog.ts"
+    "catalog:reparse": "caffeinate -dims npx tsx --env-file=.env.local scripts/reparse-catalog.ts",
+    "vn:apply": "npx tsx --env-file=.env.local scripts/apply-vn-overrides.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1152.0",

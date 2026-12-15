@@ -5,8 +5,8 @@ export const PLAYER_SORT_OPTIONS: Array<{
   value: PlayerListQuery['sort'];
   label: string;
 }> = [
-  { value: 'added_desc', label: 'Newest added' },
   { value: 'rating_desc', label: 'Highest rating' },
+  { value: 'added_desc', label: 'Newest added' },
 ];
 
 export function formatProgramFacetLabel(programId: string): string {

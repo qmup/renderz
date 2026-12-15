@@ -8,10 +8,10 @@ import {
 } from "@/components/players/player-filter-shared";
 
 describe("player-filter-shared", () => {
-  it("lists newest added as the default sort option", () => {
+  it("lists highest rating as the default sort option", () => {
     expect(PLAYER_SORT_OPTIONS[0]).toEqual({
-      value: "added_desc",
-      label: "Newest added",
+      value: "rating_desc",
+      label: "Highest rating",
     });
   });
 
