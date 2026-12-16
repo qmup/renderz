@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { CodesView } from "@/components/codes/codes-view";
-import { loadRedeemCodes } from "@/lib/codes/sync";
+import { readRedeemCodesSnapshot } from "@/lib/codes/sync";
 import { messages } from "@/lib/i18n/messages";
 import { getLocale } from "@/lib/i18n/server";
 
@@ -16,6 +16,6 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function CodesPage() {
-  const snapshot = await loadRedeemCodes();
+  const snapshot = await readRedeemCodesSnapshot();
   return <CodesView initialSnapshot={snapshot} />;
 }
