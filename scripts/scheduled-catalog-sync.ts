@@ -33,6 +33,7 @@ import { ensurePlayerListIndexes } from "../src/db/player-list-indexes";
 import { ensurePlayerSearchIndex } from "../src/db/player-search";
 import { getPostgresDb } from "../src/db/postgres";
 import { ingestJobs, playerAssets, players } from "../src/db/postgres-schema";
+import { ensureVnProtectionAndAuditSchema } from "../src/db/vn-lock-guard";
 import { syncRedeemCodesFromFcmhub } from "../src/lib/codes/sync";
 import {
   BASE_CARD_SYNC_LIMIT,
@@ -611,6 +612,7 @@ async function main() {
   await ensurePlayerColorColumns(db);
   await ensurePlayerSearchIndex(db);
   await ensurePlayerListIndexes(db);
+  await ensureVnProtectionAndAuditSchema(db);
   const cleared = await clearOpenJobs("discovery");
   console.log(`clearedPendingDiscovery=${cleared}`);
 

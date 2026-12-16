@@ -19,5 +19,5 @@ export async function enrichDiscoveredPlayer(
 
   const { player, assets } = await source.getPlayer(id, existing.slug);
   await catalog.upsertPlayer(player, assets);
-  return player;
+  return (await catalog.getById(id)) ?? existing;
 }

@@ -2,6 +2,11 @@ import { eq, inArray, or } from "drizzle-orm";
 import { z, ZodError } from "zod";
 import { getPostgresDb } from "@/db/postgres";
 import { players } from "@/db/postgres-schema";
+import {
+  ensureVnProtectionAndAuditSchema,
+  nextVnLockedAt,
+} from "@/db/vn-lock-guard";
+import { recordVnAuditLog } from "@/lib/admin/audit-log";
 import { requireAdmin } from "@/lib/admin/auth";
 import { revalidateCatalogAfterAdminWrite } from "@/lib/admin/revalidate";
 import { resolveTargetVnRating } from "@/lib/catalog/vn-overrides";
@@ -37,6 +42,9 @@ export async function POST(request: Request) {
     ];
 
     const db = getPostgresDb();
+    if (!body.dryRun) {
+      await ensureVnProtectionAndAuditSchema(db);
+    }
     const now = Date.now();
 
     const rows = await db
@@ -168,7 +176,7 @@ export async function POST(request: Request) {
             .set({
               rating: resolved.rating,
               vnBaseRating: resolved.vnBaseRating,
-              vnLockedAt: now,
+              vnLockedAt: nextVnLockedAt(row.vnLockedAt, now),
             })
             .where(eq(players.id, row.id));
         }
@@ -220,6 +228,32 @@ export async function POST(request: Request) {
     );
 
     if (!body.dryRun && (updated > 0 || restored > 0)) {
+      const affectedCount = body.offset === 0 ? restored : updated;
+      const offsetLabel =
+        body.offset === 0
+          ? "reset về OVR gốc (0)"
+          : `offset ${body.offset > 0 ? `+${body.offset}` : body.offset}`;
+      await recordVnAuditLog(db, {
+        action: body.offset === 0 ? "program_restore" : "program_offset",
+        source: "admin_ui",
+        summary: `${programIds.join(", ")}: ${offsetLabel} (${affectedCount} thẻ)`,
+        programIds,
+        ovrOffset: body.offset,
+        affectedCount,
+        details: {
+          totalInProgram: rows.length,
+          updated,
+          restored,
+          sample: sample.map((item) => ({
+            id: item.id,
+            name: item.name,
+            programId: item.programId,
+            from: item.from,
+            to: item.to,
+          })),
+        },
+        createdAt: now,
+      });
       revalidateCatalogAfterAdminWrite();
     }
 

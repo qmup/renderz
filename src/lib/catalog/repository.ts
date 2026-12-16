@@ -43,6 +43,19 @@ export type PlayerIndexRow = {
   programId?: string;
 };
 
+export type UpsertPlayerOptions = {
+  /**
+   * Required when intentionally updating an existing VN-locked player (e.g.
+   * custom VN card edits). Normal RenderZ sync/enrichment calls leave this
+   * false so `vn_locked_at` rows are never overwritten back to Global values.
+   */
+  allowLockedOverwrite?: boolean;
+  /** Optional `vn_locked_at` value applied atomically with the upsert. */
+  vnLockedAt?: number | null;
+  /** Optional `archived_at` value applied atomically with the upsert. */
+  archivedAt?: number | null;
+};
+
 export interface PlayerCatalog {
   list(query: PlayerListQuery): Promise<PlayerListResult>;
   /** Summaries in the requested id order. Missing ids are omitted. */
@@ -52,7 +65,11 @@ export interface PlayerCatalog {
   exists(id: string): Promise<boolean>;
   isSkipped(id: string): Promise<boolean>;
   upsertDiscovered(seed: PlayerSeed): Promise<void>;
-  upsertPlayer(player: Player, assets: PlayerAssetRow[]): Promise<void>;
+  upsertPlayer(
+    player: Player,
+    assets: PlayerAssetRow[],
+    options?: UpsertPlayerOptions,
+  ): Promise<void>;
   deletePlayer(id: string): Promise<void>;
   recordSkipped(
     playerId: string,

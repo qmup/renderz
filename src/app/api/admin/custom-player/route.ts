@@ -1,8 +1,8 @@
 import { CopyObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
-import { eq } from "drizzle-orm";
 import { ZodError } from "zod";
 import { getPostgresDb } from "@/db/postgres";
-import { players } from "@/db/postgres-schema";
+import { ensureVnProtectionAndAuditSchema } from "@/db/vn-lock-guard";
+import { recordVnAuditLog } from "@/lib/admin/audit-log";
 import { requireAdmin } from "@/lib/admin/auth";
 import { revalidateCatalogAfterAdminWrite } from "@/lib/admin/revalidate";
 import { getPlayerCatalog } from "@/lib/catalog/runtime";
@@ -128,14 +128,31 @@ export async function POST(request: Request) {
     }
 
     const now = Date.now();
-    const customPlayer = buildCustomVnPlayer(entry, base, [...uploadedKinds], now);
-    await catalog.upsertPlayer(customPlayer, []);
-
     const db = getPostgresDb();
-    await db
-      .update(players)
-      .set({ vnLockedAt: now, archivedAt: null })
-      .where(eq(players.id, customPlayer.id));
+    await ensureVnProtectionAndAuditSchema(db);
+    const customPlayer = buildCustomVnPlayer(entry, base, [...uploadedKinds], now);
+    await catalog.upsertPlayer(customPlayer, [], {
+      allowLockedOverwrite: true,
+      vnLockedAt: now,
+      archivedAt: null,
+    });
+
+    await recordVnAuditLog(db, {
+      action: "custom_player",
+      source: "admin_ui",
+      summary: `${existing ? "Cập nhật" : "Tạo mới"} thẻ VN ${customPlayer.name} (#${customPlayer.id}, OVR ${customPlayer.rating})`,
+      programIds: customPlayer.programId ? [customPlayer.programId] : [],
+      affectedCount: 1,
+      playerId: customPlayer.id,
+      playerName: customPlayer.name,
+      previousRating: existing?.rating ?? null,
+      newRating: customPlayer.rating,
+      details: {
+        cloneFromId: entry.cloneFromId ?? null,
+        position: customPlayer.position ?? null,
+      },
+      createdAt: now,
+    });
 
     revalidateCatalogAfterAdminWrite([customPlayer.id]);
 

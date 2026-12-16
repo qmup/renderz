@@ -8,16 +8,20 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  History,
   Layers,
   Lock,
   LogOut,
   Plus,
+  RefreshCw,
   RotateCcw,
   Save,
   Search,
+  ShieldCheck,
   Sparkles,
   Upload,
 } from "lucide-react";
+import type { VnAuditLogRecord } from "@/lib/admin/audit-log";
 import type {
   AdminPlayStyleOption,
   AdminProgramOption,
@@ -91,7 +95,23 @@ type AdminPlayerDetail = {
   }>;
 };
 
-type TabKey = "edit" | "program" | "custom";
+type TabKey = "edit" | "program" | "custom" | "history";
+
+const AUDIT_ACTION_LABELS: Record<VnAuditLogRecord["action"], string> = {
+  program_offset: "Chỉnh OVR sự kiện",
+  program_restore: "Reset OVR sự kiện",
+  player_patch: "Sửa cầu thủ",
+  player_unlock: "Mở khóa cầu thủ",
+  custom_player: "Thẻ độc quyền VN",
+  cli_override: "CLI vn:apply",
+};
+
+function formatAuditTime(ms: number): string {
+  return new Date(ms).toLocaleString("vi-VN", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    hour12: false,
+  });
+}
 
 type Notice = {
   kind: "success" | "error";
@@ -195,6 +215,29 @@ export function AdminWorkspace({
   const [customFile, setCustomFile] = useState<File | null>(null);
   const [customBusy, setCustomBusy] = useState(false);
 
+  // Tab 4: OVR / Admin Audit Log History
+  const [auditLogs, setAuditLogs] = useState<VnAuditLogRecord[]>([]);
+  const [auditLoading, setAuditLoading] = useState(false);
+  const [dbLockTriggerActive, setDbLockTriggerActive] = useState<boolean | null>(
+    null,
+  );
+
+  const loadAuditLogs = useCallback(async () => {
+    setAuditLoading(true);
+    try {
+      const res = await fetch("/api/admin/audit-logs?limit=100");
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        logs: VnAuditLogRecord[];
+        dbLockTriggerActive?: boolean;
+      };
+      setAuditLogs(data.logs ?? []);
+      setDbLockTriggerActive(Boolean(data.dbLockTriggerActive));
+    } finally {
+      setAuditLoading(false);
+    }
+  }, []);
+
   const loadOptions = useCallback(async (refresh = false) => {
     const res = await fetch(`/api/admin/options${refresh ? "?refresh=1" : ""}`);
     if (!res.ok) return;
@@ -260,6 +303,11 @@ export function AdminWorkspace({
     }, 180);
     return () => window.clearTimeout(handle);
   }, [authenticated, searchQuery, searchFilter, runSearch]);
+
+  useEffect(() => {
+    if (!authenticated || tab !== "history") return;
+    void loadAuditLogs();
+  }, [authenticated, tab, loadAuditLogs]);
 
   function hydrateEditor(detail: AdminPlayerDetail) {
     setSelected(detail);
@@ -720,6 +768,14 @@ export function AdminWorkspace({
         >
           <Plus className="mr-1.5 size-3.5" />
           Tạo thẻ độc quyền VN
+        </Button>
+        <Button
+          size="sm"
+          variant={tab === "history" ? "default" : "ghost"}
+          onClick={() => setTab("history")}
+        >
+          <History className="mr-1.5 size-3.5" />
+          Lịch sử OVR
         </Button>
       </div>
 
@@ -1728,6 +1784,113 @@ export function AdminWorkspace({
                 </Button>
               </div>
             </form>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* TAB 4: OVR / ADMIN AUDIT LOGS */}
+      {tab === "history" && (
+        <Card>
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
+            <div>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <History className="size-4" />
+                Lịch sử thay đổi OVR &amp; Admin VN
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Ghi nhận mọi thao tác chỉnh OVR theo sự kiện, sửa cầu thủ, mở khóa, tạo thẻ VN và CLI{" "}
+                <code>vn:apply</code>.
+              </CardDescription>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {dbLockTriggerActive !== null && (
+                <Badge
+                  variant={dbLockTriggerActive ? "secondary" : "destructive"}
+                  className="gap-1 text-[11px]"
+                >
+                  <ShieldCheck className="size-3.5" />
+                  {dbLockTriggerActive
+                    ? "DB Trigger bảo vệ vn_locked_at: Đang bật"
+                    : "DB Trigger chưa bật"}
+                </Badge>
+              )}
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={auditLoading}
+                onClick={() => void loadAuditLogs()}
+              >
+                <RefreshCw
+                  className={cn("mr-1.5 size-3.5", auditLoading && "animate-spin")}
+                />
+                Làm mới
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {auditLoading && auditLogs.length === 0 ? (
+              <p className="text-muted-foreground py-8 text-center text-xs">
+                Đang tải lịch sử...
+              </p>
+            ) : auditLogs.length === 0 ? (
+              <p className="text-muted-foreground py-8 text-center text-xs">
+                Chưa có bản ghi lịch sử nào. Mọi thay đổi từ bây giờ sẽ được tự động lưu tại đây.
+              </p>
+            ) : (
+              <div className="overflow-x-auto rounded-lg border">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-muted/50 text-muted-foreground border-b">
+                    <tr>
+                      <th className="px-3 py-2 font-medium">Thời gian (VN)</th>
+                      <th className="px-3 py-2 font-medium">Thao tác</th>
+                      <th className="px-3 py-2 font-medium">Chi tiết</th>
+                      <th className="px-3 py-2 text-right font-medium">OVR / Offset</th>
+                      <th className="px-3 py-2 text-right font-medium">Số thẻ</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {auditLogs.map((log) => (
+                      <tr key={log.id} className="hover:bg-muted/30">
+                        <td className="text-muted-foreground whitespace-nowrap px-3 py-2 font-mono text-[11px]">
+                          {formatAuditTime(log.createdAt)}
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-2">
+                          <Badge variant="outline" className="text-[11px]">
+                            {AUDIT_ACTION_LABELS[log.action] ?? log.action}
+                          </Badge>
+                        </td>
+                        <td className="px-3 py-2">
+                          <div className="font-medium">{log.summary}</div>
+                          {log.programIds.length > 0 && (
+                            <div className="text-muted-foreground mt-0.5 font-mono text-[10px]">
+                              {log.programIds.join(", ")}
+                            </div>
+                          )}
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-2 text-right font-mono">
+                          {log.ovrOffset !== null ? (
+                            <span className="font-semibold">
+                              {log.ovrOffset > 0 ? `+${log.ovrOffset}` : log.ovrOffset}
+                            </span>
+                          ) : log.previousRating !== null && log.newRating !== null ? (
+                            <span>
+                              {log.previousRating} → <strong>{log.newRating}</strong>
+                            </span>
+                          ) : log.newRating !== null ? (
+                            <strong>{log.newRating}</strong>
+                          ) : (
+                            "—"
+                          )}
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-2 text-right font-mono">
+                          {log.affectedCount}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </CardContent>
         </Card>
       )}

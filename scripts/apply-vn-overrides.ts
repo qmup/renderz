@@ -16,12 +16,17 @@ import {
   PutObjectCommand,
   type S3Client,
 } from "@aws-sdk/client-s3";
-import { and, eq, inArray, or } from "drizzle-orm";
+import { eq, inArray, or } from "drizzle-orm";
 import { isPostgresConfigured } from "../src/db/database-config";
 import { ensurePlayerColorColumns } from "../src/db/player-columns";
 import { ensurePlayerListIndexes } from "../src/db/player-list-indexes";
 import { getPostgresDb } from "../src/db/postgres";
 import { players } from "../src/db/postgres-schema";
+import {
+  ensureVnProtectionAndAuditSchema,
+  nextVnLockedAt,
+} from "../src/db/vn-lock-guard";
+import { recordVnAuditLog } from "../src/lib/admin/audit-log";
 import { clearPlayerListCache } from "../src/lib/catalog/postgres-repository";
 import { getPlayerCatalog } from "../src/lib/catalog/runtime";
 import {
@@ -324,6 +329,7 @@ async function main() {
   if (opts.apply) {
     await ensurePlayerColorColumns(db);
     await ensurePlayerListIndexes(db);
+    await ensureVnProtectionAndAuditSchema(db);
   }
 
   const expandedOverrides = expandPlayerOverrides(config);
@@ -415,7 +421,7 @@ async function main() {
             .set({
               rating: resolved.rating,
               vnBaseRating: resolved.vnBaseRating,
-              vnLockedAt: now,
+              vnLockedAt: nextVnLockedAt(row.vnLockedAt, now),
             })
             .where(eq(players.id, row.id));
         }
@@ -558,7 +564,7 @@ async function main() {
           changes.push("unlock");
         }
       } else if (row.vnLockedAt === null || changes.length > 0) {
-        patch.vnLockedAt = now;
+        patch.vnLockedAt = nextVnLockedAt(row.vnLockedAt, now);
       }
 
       if (changes.length > 0 || (patch.vnLockedAt !== undefined && row.vnLockedAt === null)) {
@@ -616,18 +622,42 @@ async function main() {
       }
 
       const customPlayer = buildCustomVnPlayer(entry, base, finalKinds, now);
-      await catalog.upsertPlayer(customPlayer, []);
-      await db
-        .update(players)
-        .set({
-          vnLockedAt: now,
-          archivedAt: null,
-        })
-        .where(and(eq(players.id, customPlayer.id)));
+      await catalog.upsertPlayer(customPlayer, [], {
+        allowLockedOverwrite: true,
+        vnLockedAt: now,
+        archivedAt: null,
+      });
       customUpserted += 1;
     } else {
       customUpserted += 1;
     }
+  }
+
+  if (
+    opts.apply &&
+    (programChanged > 0 ||
+      programRestored > 0 ||
+      overrideUpdated > 0 ||
+      customUpserted > 0)
+  ) {
+    await recordVnAuditLog(db, {
+      action: "cli_override",
+      source: "cli",
+      summary: `CLI vn:apply (${path.basename(configPath)}): program=${programChanged}, restored=${programRestored}, overrides=${overrideUpdated}, custom=${customUpserted}`,
+      programIds: offsetProgramIds,
+      affectedCount:
+        programChanged + programRestored + overrideUpdated + customUpserted,
+      details: {
+        file: path.relative(process.cwd(), configPath),
+        programOvrOffsets: config.programOvrOffsets,
+        programChanged,
+        programRestored,
+        overrideUpdated,
+        overrideArchived,
+        customUpserted,
+      },
+      createdAt: now,
+    });
   }
 
   clearPlayerListCache();

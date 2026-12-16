@@ -16,6 +16,7 @@ import {
 } from "drizzle-orm";
 import type { PostgresDatabase } from "@/db/postgres";
 import { ingestJobs, playerAssets, players } from "@/db/postgres-schema";
+import { nextVnLockedAt } from "@/db/vn-lock-guard";
 import { applyCardNameColors } from "@/lib/catalog/card-name-color";
 import {
   clearPlayerListCache,
@@ -41,6 +42,7 @@ import type {
   PlayerCatalog,
   PlayerIndexRow,
   StalePlayerCriteria,
+  UpsertPlayerOptions,
 } from "@/lib/catalog/repository";
 import {
   createSeedPlayer,
@@ -753,22 +755,68 @@ export class PostgresPlayerCatalog implements PlayerCatalog {
     await this.db.insert(players).values(playerToRow(player, now));
   }
 
-  async upsertPlayer(player: Player, assets: PlayerAssetRow[]): Promise<void> {
+  async upsertPlayer(
+    player: Player,
+    assets: PlayerAssetRow[],
+    options?: UpsertPlayerOptions,
+  ): Promise<void> {
     clearPlayerListCache();
     const parsed = playerSchema.parse(player);
     const existing = await this.db
-      .select({ discoveredAt: players.discoveredAt })
+      .select({
+        discoveredAt: players.discoveredAt,
+        vnLockedAt: players.vnLockedAt,
+      })
       .from(players)
       .where(eq(players.id, parsed.id))
       .limit(1);
-    const discoveredAt = existing[0]?.discoveredAt ?? parsed.fetchedAt;
+    const existingRow = existing[0];
+    const isLocked =
+      existingRow?.vnLockedAt !== null && existingRow?.vnLockedAt !== undefined;
+
+    if (isLocked && !options?.allowLockedOverwrite) {
+      // Preserve VN-locked OVR/stats/traits/playstyles on sync/enrichment.
+      // Still allow refreshing signed upstream asset URLs if provided.
+      if (assets.length > 0) {
+        await this.db
+          .delete(playerAssets)
+          .where(eq(playerAssets.playerId, parsed.id));
+        await this.db.insert(playerAssets).values(
+          assets.map((asset) => {
+            const row = playerAssetRowSchema.parse(asset);
+            return {
+              playerId: row.playerId,
+              kind: row.kind,
+              upstreamUrl: row.upstreamUrl,
+              fetchedAt: row.fetchedAt,
+            };
+          }),
+        );
+      }
+      return;
+    }
+
+    const discoveredAt = existingRow?.discoveredAt ?? parsed.fetchedAt;
+    const baseRow = playerToRow(parsed, discoveredAt);
+    const lockFields: Partial<typeof players.$inferInsert> = {};
+    if (options?.vnLockedAt !== undefined) {
+      lockFields.vnLockedAt =
+        options.vnLockedAt === null
+          ? null
+          : nextVnLockedAt(existingRow?.vnLockedAt, options.vnLockedAt);
+    }
+    if (options?.archivedAt !== undefined) {
+      lockFields.archivedAt = options.archivedAt;
+    }
+
     await this.db
       .insert(players)
-      .values(playerToRow(parsed, discoveredAt))
+      .values({ ...baseRow, ...lockFields })
       .onConflictDoUpdate({
         target: players.id,
         set: {
-          ...playerToRow(parsed, discoveredAt),
+          ...baseRow,
+          ...lockFields,
           discoveredAt,
         },
       });

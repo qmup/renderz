@@ -173,3 +173,37 @@ export const ingestJobs = pgTable(
     index("idx_ingest_jobs_player_kind").on(table.playerId, table.kind),
   ],
 );
+
+export type VnAuditAction =
+  | "program_offset"
+  | "program_restore"
+  | "player_patch"
+  | "player_unlock"
+  | "custom_player"
+  | "cli_override";
+
+export const vnOvrAuditLogs = pgTable(
+  "vn_ovr_audit_logs",
+  {
+    id: integer("id").primaryKey().generatedByDefaultAsIdentity(),
+    action: text("action").$type<VnAuditAction>().notNull(),
+    source: text("source").notNull().default("admin_ui"),
+    summary: text("summary").notNull(),
+    programIds: jsonb("program_ids").$type<string[]>().notNull().default([]),
+    ovrOffset: integer("ovr_offset"),
+    affectedCount: integer("affected_count").notNull().default(0),
+    playerId: text("player_id"),
+    playerName: text("player_name"),
+    previousRating: integer("previous_rating"),
+    newRating: integer("new_rating"),
+    details: jsonb("details")
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+    createdAt: bigint("created_at", { mode: "number" }).notNull(),
+  },
+  (table) => [
+    index("idx_vn_ovr_audit_logs_created_at").on(table.createdAt),
+    index("idx_vn_ovr_audit_logs_player_id").on(table.playerId),
+  ],
+);
