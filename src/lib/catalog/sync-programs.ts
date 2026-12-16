@@ -5,7 +5,6 @@
  * id (a newer event) is kept.
  */
 export const SYNC_KEEP_PROGRAM_IDS = [
-  "PROGRAM_VTF26",
   "PROGRAM_SS27",
   "PROGRAM_POTM27_LIGUE1",
   "PROGRAM_RV27",
@@ -20,6 +19,7 @@ export const SYNC_KEEP_PROGRAM_IDS = [
   "PROGRAM_UB27",
   "PROGRAM_HOFS",
   "PROGRAM_CL27",
+  "PROGRAM_VTF26",
   "PROGRAM_STELLAR27",
   "PROGRAM_ANN27",
   "PROGRAM_NUMERO26",

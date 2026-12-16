@@ -260,6 +260,12 @@ describe("sortProgramFacets", () => {
     expect(programEventOrder("PROGRAM_TOTW27")).toBeLessThan(
       programEventOrder("PROGRAM_NUMERO26"),
     );
+    expect(programEventOrder("PROGRAM_CL27")).toBeLessThan(
+      programEventOrder("PROGRAM_VTF26"),
+    );
+    expect(programEventOrder("PROGRAM_VTF26")).toBeLessThan(
+      programEventOrder("PROGRAM_STELLAR27"),
+    );
     expect(programEventOrder("PROGRAM_NUMERO26")).toBeLessThan(
       programEventOrder("PROGRAM_TWG26"),
     );

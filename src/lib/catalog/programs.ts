@@ -23,7 +23,6 @@ export type ProgramCatalogEntry = {
 };
 
 export const RENDERZ_PROGRAM_CATALOG: ProgramCatalogEntry[] = [
-  { label: "Siêu Sao Tiên Phong", aliases: ["VTF26"], logo: "VTF26", names: ["Siêu Sao Tiên Phong", "The First"] },
   { label: "Shapeshifter", aliases: ["SS27"], logo: "SS27", names: ["Shapeshifter", "Shapeshifters"], since: "2026-11-15" },
   { label: "POTM 27 Ligue 1", aliases: ["POTM27_LIGUE1"], logo: "POTM27_LIGUE1" },
   { label: "Rivals", aliases: ["RV27"], logo: "RV27", names: ["Rivals"], since: "2026-11-01" },
@@ -38,6 +37,7 @@ export const RENDERZ_PROGRAM_CATALOG: ProgramCatalogEntry[] = [
   { label: "Unbreakable", aliases: ["UB27"], logo: "UB27", names: ["Unbreakable"] },
   { label: "Classics", aliases: ["HOFS"], logo: "HOFS" },
   { label: "CONMEBOL Libertadores", aliases: ["CL27"], logo: "CL27", names: ["CONMEBOL Libertadores"], since: "2026-09-01" },
+  { label: "Siêu Sao Tiên Phong", aliases: ["VTF26"], logo: "VTF26", names: ["Siêu Sao Tiên Phong", "The First"] },
   { label: "Stellar", aliases: ["STELLAR27"], logo: "STELLAR27", names: ["Stellar"] },
   { label: "3rd Anniversary", aliases: ["ANN27"], logo: "ANN27", names: ["3rd Anniversary"] },
   { label: "Numero", aliases: ["NUMERO26", "NUMERO"], logo: "NUMERO26", names: ["Numero"] },
