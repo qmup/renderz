@@ -27,11 +27,7 @@ import { cn } from "@/lib/utils";
 export type BestUrlState = {
   position: RankedPosition;
   alt: boolean;
-  minOvr?: number;
-  maxOvr?: number;
-  styleLevel?: number;
   auctionable?: boolean;
-  shop?: boolean;
   q: string;
   page: number;
 };
@@ -80,13 +76,7 @@ function buildBestHref(state: BestUrlState): string {
   const params = new URLSearchParams();
   if (state.position !== "ST") params.set("position", state.position);
   if (state.alt) params.set("alt", "1");
-  if (state.minOvr !== undefined) params.set("minOvr", String(state.minOvr));
-  if (state.maxOvr !== undefined) params.set("maxOvr", String(state.maxOvr));
-  if (state.styleLevel !== undefined) {
-    params.set("styleLevel", String(state.styleLevel));
-  }
   if (state.auctionable) params.set("auctionable", "1");
-  if (state.shop) params.set("shop", "1");
   if (state.q.trim()) params.set("q", state.q.trim());
   if (state.page > 1) params.set("page", String(state.page));
   const qs = params.toString();
@@ -132,26 +122,14 @@ export function BestRankingsView({
   }
 
   const hasActiveFilters =
-    state.minOvr !== undefined ||
-    state.maxOvr !== undefined ||
-    state.styleLevel !== undefined ||
+    state.alt ||
     state.auctionable === true ||
-    state.shop === true ||
     state.q.trim().length > 0;
 
   const heading =
     locale === "vi"
       ? POSITION_TITLES_VI[result.position]
       : POSITION_TITLES_EN[result.position];
-
-  const ovrPreset =
-    state.minOvr === 120 && state.maxOvr === undefined
-      ? "120+"
-      : state.minOvr === 115 && state.maxOvr === 119
-        ? "115-119"
-        : state.minOvr === 110 && state.maxOvr === 114
-          ? "110-114"
-          : "all";
 
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-5 pb-14 sm:py-7">
@@ -273,11 +251,8 @@ export function BestRankingsView({
                   onClick={() => {
                     setSearchDraft("");
                     navigate({
-                      minOvr: undefined,
-                      maxOvr: undefined,
-                      styleLevel: undefined,
+                      alt: false,
                       auctionable: undefined,
-                      shop: undefined,
                       q: "",
                       page: 1,
                     });
@@ -312,103 +287,21 @@ export function BestRankingsView({
               />
             </label>
 
-            {/* OVR preset chips */}
-            <div className="grid grid-cols-2 gap-1.5">
-              {(
-                [
-                  ["all", m.bestFilterAllOvr, undefined, undefined],
-                  ["120+", "120+ OVR", 120, undefined],
-                  ["115-119", "115–119", 115, 119],
-                  ["110-114", "110–114", 110, 114],
-                ] as const
-              ).map(([key, label, minOvr, maxOvr]) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => navigate({ minOvr, maxOvr, page: 1 })}
-                  className={cn(
-                    "rounded-lg border px-2 py-1.5 text-xs font-medium transition-colors",
-                    ovrPreset === key
-                      ? "border-primary bg-primary/10 text-primary"
-                      : "hover:bg-muted text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-
-            {/* PlayStyle / Auctionable / Shop quick toggles */}
-            <div className="flex flex-wrap gap-1.5">
-              <button
-                type="button"
-                onClick={() =>
+            {/* Exclude box (auctionable only) toggle */}
+            <label className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-xs">
+              <span className="font-medium">{m.bestFilterExcludeBox}</span>
+              <input
+                type="checkbox"
+                checked={Boolean(state.auctionable)}
+                onChange={(e) =>
                   navigate({
-                    styleLevel: state.styleLevel === 2 ? undefined : 2,
+                    auctionable: e.target.checked ? true : undefined,
                     page: 1,
                   })
                 }
-                className={cn(
-                  "rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors",
-                  state.styleLevel === 2
-                    ? "border-amber-500 bg-amber-500/15 text-amber-600 dark:text-amber-300"
-                    : "hover:bg-muted text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {m.bestFilterPs2}
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  navigate({
-                    styleLevel: state.styleLevel === 3 ? undefined : 3,
-                    page: 1,
-                  })
-                }
-                className={cn(
-                  "rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors",
-                  state.styleLevel === 3
-                    ? "border-purple-500 bg-purple-500/15 text-purple-600 dark:text-purple-300"
-                    : "hover:bg-muted text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {m.bestFilterPs3}
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  navigate({
-                    auctionable: state.auctionable ? undefined : true,
-                    page: 1,
-                  })
-                }
-                className={cn(
-                  "rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors",
-                  state.auctionable
-                    ? "border-primary bg-primary/10 text-primary"
-                    : "hover:bg-muted text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {m.auctionable}
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  navigate({
-                    shop: state.shop ? undefined : true,
-                    page: 1,
-                  })
-                }
-                className={cn(
-                  "rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors",
-                  state.shop
-                    ? "border-primary bg-primary/10 text-primary"
-                    : "hover:bg-muted text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {m.bestFilterInShop}
-              </button>
-            </div>
+                className="accent-primary size-4"
+              />
+            </label>
           </div>
         </aside>
 

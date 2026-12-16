@@ -37,22 +37,14 @@ export default async function BestPlayersPage({
   const params = await searchParams;
   const position = normalizeRankedPosition(firstParam(params.position));
   const alt = firstParam(params.alt) === "1" || firstParam(params.alt) === "true";
-  const minOvr = optionalInt(firstParam(params.minOvr));
-  const maxOvr = optionalInt(firstParam(params.maxOvr));
-  const styleLevel = optionalInt(firstParam(params.styleLevel));
   const auctionable = firstParam(params.auctionable) === "1";
-  const shop = firstParam(params.shop) === "1";
   const q = (firstParam(params.q) ?? "").trim();
   const page = Math.max(1, optionalInt(firstParam(params.page)) ?? 1);
 
   const result = await queryBestPlayersByPosition({
     position,
     includeAlt: alt,
-    minOvr,
-    maxOvr,
-    minPlayStyleLevel: styleLevel,
     auctionableOnly: auctionable,
-    inShopOnly: shop,
     search: q || undefined,
     page,
     pageSize: 24,
@@ -61,11 +53,7 @@ export default async function BestPlayersPage({
   const urlState: BestUrlState = {
     position,
     alt,
-    minOvr,
-    maxOvr,
-    styleLevel,
     auctionable: auctionable || undefined,
-    shop: shop || undefined,
     q,
     page: result.page,
   };
