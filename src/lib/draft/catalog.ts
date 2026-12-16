@@ -361,7 +361,7 @@ export async function loadHydratedDraftIndex(
   const visible = listVisibleDrafts(DRAFT_CATALOG, nowMs);
   const featuredIds = new Set<string>();
   for (const draft of visible) {
-    for (const entry of draft.poolA.slice(0, 3)) {
+    for (const entry of draft.poolA) {
       featuredIds.add(entry.playerId);
     }
   }
@@ -374,12 +374,10 @@ export async function loadHydratedDraftIndex(
     drafts: visible.map((draft) => ({
       ...toNavOption(draft, nowMs),
       tradeablePct: draft.tradeablePct,
-      featuredPlayers: draft.poolA
-        .slice(0, 3)
-        .flatMap((entry) => {
-          const player = byId.get(entry.playerId);
-          return player ? [player] : [];
-        }),
+      featuredPlayers: draft.poolA.flatMap((entry) => {
+        const player = byId.get(entry.playerId);
+        return player ? [player] : [];
+      }),
     })),
   };
 }

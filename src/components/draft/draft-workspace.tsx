@@ -212,7 +212,7 @@ export function DraftWorkspace({ draft }: { draft: HydratedDraft }) {
                   className={cn(
                     "rounded-full px-1.5 py-0.5 text-[10px] font-semibold",
                     itemUpcoming
-                      ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                      ? "bg-sky-500/15 text-sky-700 dark:text-sky-300"
                       : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
                   )}
                 >
@@ -248,7 +248,7 @@ export function DraftWorkspace({ draft }: { draft: HydratedDraft }) {
               <Badge
                 className={cn(
                   isUpcoming
-                    ? "bg-amber-500/15 text-amber-700 hover:bg-amber-500/20 dark:text-amber-300"
+                    ? "bg-sky-500/15 text-sky-700 hover:bg-sky-500/20 dark:text-sky-300"
                     : "bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300",
                 )}
               >

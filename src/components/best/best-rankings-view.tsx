@@ -15,7 +15,7 @@ import { usePreferences } from "@/components/providers/preferences-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { displayProgramName, formatStarRating } from "@/lib/display";
+import { displayProgramName } from "@/lib/display";
 import { cardDisplayName } from "@/lib/domain/player";
 import type { BestRankingQueryResult } from "@/lib/ranking/catalog-rankings";
 import {
@@ -434,8 +434,6 @@ export function BestRankingsView({
               {result.items.map((entry) => {
                 const p = entry.player;
                 const program = displayProgramName(p.programName, p.programId);
-                const wf = formatStarRating(p.weakFoot);
-                const sm = formatStarRating(p.skillMovesLevel);
                 return (
                   <Link
                     key={`${entry.position}-${p.id}`}
@@ -473,7 +471,7 @@ export function BestRankingsView({
                       />
                     </div>
 
-                    {/* Name, Program, Meta highlights */}
+                    {/* Name & Program */}
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="group-hover:text-primary truncate text-sm font-bold transition-colors sm:text-base">
@@ -489,20 +487,10 @@ export function BestRankingsView({
                         )}
                       </div>
                       {program && (
-                        <p className="text-muted-foreground truncate text-xs">
+                        <p className="text-muted-foreground mt-0.5 truncate text-xs">
                           {program}
                         </p>
                       )}
-                      <div className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px]">
-                        {wf && <span>WF {wf}</span>}
-                        {sm && <span>SM {sm}</span>}
-                        {p.heightCm && <span>{p.heightCm}cm</span>}
-                        {p.playStyles.length > 0 && (
-                          <span className="text-foreground/80 font-medium">
-                            {p.playStyles.length} PlayStyle
-                          </span>
-                        )}
-                      </div>
                     </div>
 
                     {/* OVR column */}
