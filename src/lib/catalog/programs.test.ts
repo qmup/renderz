@@ -13,6 +13,8 @@ import {
 
 describe("programEventLabel", () => {
   it("uses RenderZ event names for known PROGRAM_* ids", () => {
+    expect(programEventLabel("PROGRAM_VTF26")).toBe("Siêu Sao Tiên Phong");
+    expect(programLogoSrc("PROGRAM_VTF26")).toBe("/program-logos/VTF26.png");
     expect(programEventLabel("PROGRAM_POTM27_LIGUE1")).toBe("POTM 27 Ligue 1");
     expect(programEventLabel("PROGRAM_RV27")).toBe("Rivals");
     expect(programEventLabel("PROGRAM_POTM27_EPL")).toBe("POTM 27 EPL");
@@ -142,6 +144,12 @@ describe("eventProgramIdFor", () => {
     expect(
       eventProgramIdFor({ programId: "PROGRAM_ICONS", programName: "Capped Legends Icon Player" }),
     ).toBe("PROGRAM_CAPPED_LEGENDS_26");
+    expect(
+      eventProgramIdFor({ programId: "PROGRAM_ICONS", programName: "Siêu Sao Tiên Phong · Biểu Tượng" }),
+    ).toBe("PROGRAM_VTF26");
+    expect(
+      eventProgramIdFor({ programId: "PROGRAM_HEROS8", programName: "Siêu Sao Tiên Phong · Anh Hùng" }),
+    ).toBe("PROGRAM_VTF26");
   });
 
   it("prefers the longest event name", () => {
