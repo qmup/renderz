@@ -10,6 +10,7 @@ import { recordVnAuditLog } from "@/lib/admin/audit-log";
 import { requireAdmin } from "@/lib/admin/auth";
 import { upsertProgramOvrRules } from "@/lib/admin/program-ovr-rules";
 import { revalidateCatalogAfterAdminWrite } from "@/lib/admin/revalidate";
+import { backfillMissingEventProgramIds } from "@/lib/catalog/event-program-resolver";
 import { resolveTargetVnRating } from "@/lib/catalog/vn-overrides";
 
 export const runtime = "nodejs";
@@ -44,6 +45,7 @@ export async function POST(request: Request) {
 
     const db = getPostgresDb();
     const now = Date.now();
+    await backfillMissingEventProgramIds(db, programIds);
     if (!body.dryRun) {
       await ensureVnProtectionAndAuditSchema(db);
       await upsertProgramOvrRules(db, programIds, body.offset, now);

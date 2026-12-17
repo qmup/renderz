@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   catalogProgramLogoSlugs,
   eventProgramIdFor,
+  extractEventSubtitlePrefix,
   programEventLabel,
   programEventOrder,
   programLogoSlug,
@@ -205,9 +206,54 @@ describe("eventProgramIdFor", () => {
     expect(
       eventProgramIdFor({
         programId: "PROGRAM_ICONS",
+        programName: "Winter Wonders 27 Premium Icon Player",
+        addedAt: at("2026-12-17"),
+      }),
+    ).toBe("PROGRAM_WW27");
+    expect(
+      eventProgramIdFor({
+        programId: "PROGRAM_HEROS8",
+        programName: "Winter Wonders 27 Premium Hero Player",
+        addedAt: at("2026-12-17"),
+      }),
+    ).toBe("PROGRAM_WW27");
+    expect(
+      eventProgramIdFor({
+        programId: "PROGRAM_HOFS",
+        programName: "Winter Wonders 27 Premium Classic Player",
+        addedAt: at("2026-12-17"),
+      }),
+    ).toBe("PROGRAM_WW27");
+    expect(
+      eventProgramIdFor({
+        programId: "PROGRAM_ICONS",
+        programName: "Winter Wonders 25 Icons Player",
+        addedAt: at("2024-12-20"),
+      }),
+    ).toBe("PROGRAM_WINTER25");
+    expect(
+      eventProgramIdFor({
+        programId: "PROGRAM_ICONS",
         programName: "Street Stars Icon Player",
       }),
     ).toBe("PROGRAM_STREETSTARS27");
+  });
+
+  it("extracts normalized event subtitle prefixes for dynamic matching", () => {
+    expect(
+      extractEventSubtitlePrefix("Winter Wonders 27 Premium Icon Player"),
+    ).toBe("winter wonders 27");
+    expect(
+      extractEventSubtitlePrefix("Winter Wonders 27 Premium Player"),
+    ).toBe("winter wonders 27");
+    expect(extractEventSubtitlePrefix("Winter Wonders 27 Player")).toBe(
+      "winter wonders 27",
+    );
+    expect(extractEventSubtitlePrefix("Shapeshifters Hero Player")).toBe(
+      "shapeshifters",
+    );
+    expect(extractEventSubtitlePrefix("Prime Icon Player")).toBeNull();
+    expect(extractEventSubtitlePrefix("FC Base Gold Player")).toBeNull();
   });
 
   it("leaves event cards, generic Icons and cards without a program alone", () => {

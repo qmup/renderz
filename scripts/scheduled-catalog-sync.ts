@@ -52,6 +52,7 @@ import {
   programLogoSlug,
   programLogoUpstreamUrl,
 } from "../src/lib/catalog/programs";
+import { backfillMissingEventProgramIds } from "../src/lib/catalog/event-program-resolver";
 import {
   programIdsToSync,
   programLogoUrlsBySlug,
@@ -690,6 +691,17 @@ async function main() {
     head.succeeded + refreshed.succeeded + drift.succeeded + selected.succeeded + baseCards.succeeded;
   const playerFailures =
     head.failed + refreshed.failed + drift.failed + selected.failed + baseCards.failed;
+
+  // Link any newly discovered Icon / Hero / Classic cards to their event program
+  // (e.g. if an Icon arrived before the first regular card of a brand-new event).
+  try {
+    const linkedEvents = await backfillMissingEventProgramIds(db);
+    if (linkedEvents > 0) {
+      console.log(`linked event_program_id for ${linkedEvents} cross-event cards`);
+    }
+  } catch (error) {
+    console.warn(`event_program_id backfill warning: ${describeError(error)}`);
+  }
 
   // Record audit log entries if any newly discovered cards automatically
   // received a per-program VN OVR offset during this sync run.

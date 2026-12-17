@@ -29,7 +29,8 @@ import {
 
 export { clearPlayerListCache };
 import { SEED_PARSE_VERSION } from "@/lib/catalog/parse-version";
-import { eventProgramIdFor } from "@/lib/catalog/programs";
+import { resolveEventProgramIdWithDbFallback } from "@/lib/catalog/event-program-resolver";
+import { eventProgramIdFor, isCrossEventProgram } from "@/lib/catalog/programs";
 import {
   escapeLike,
   facetValuesFromCounts,
@@ -801,6 +802,16 @@ export class PostgresPlayerCatalog implements PlayerCatalog {
 
     const discoveredAt = existingRow?.discoveredAt ?? parsed.fetchedAt;
     const baseRow = playerToRow(parsed, discoveredAt);
+    if (!baseRow.eventProgramId && isCrossEventProgram(baseRow.programId)) {
+      const inferred = await resolveEventProgramIdWithDbFallback(this.db, {
+        programId: baseRow.programId,
+        programName: baseRow.programName,
+        addedAt: baseRow.addedAt,
+      });
+      if (inferred) {
+        baseRow.eventProgramId = inferred;
+      }
+    }
     const lockFields: Partial<typeof players.$inferInsert> = {};
     if (options?.vnLockedAt !== undefined) {
       lockFields.vnLockedAt =

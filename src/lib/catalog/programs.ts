@@ -23,6 +23,7 @@ export type ProgramCatalogEntry = {
 };
 
 export const RENDERZ_PROGRAM_CATALOG: ProgramCatalogEntry[] = [
+  { label: "Winter Wonders 27", aliases: ["WW27"], logo: "WW27", names: ["Winter Wonders 27", "Winter Wonders"], since: "2026-12-01" },
   { label: "Shapeshifter", aliases: ["SS27"], logo: "SS27", names: ["Shapeshifter", "Shapeshifters"], since: "2026-11-15" },
   { label: "POTM 27 Ligue 1", aliases: ["POTM27_LIGUE1"], logo: "POTM27_LIGUE1" },
   { label: "Rivals", aliases: ["RV27"], logo: "RV27", names: ["Rivals"], since: "2026-11-01" },
@@ -257,7 +258,64 @@ export function programLogoSrc(programId: string): string | undefined {
 }
 
 /** Programs that only group cards released for other events. */
+export const CROSS_EVENT_PROGRAM_IDS = [
+  "PROGRAM_ICONS",
+  "PROGRAM_HEROS8",
+  "PROGRAM_HOFS",
+] as const;
+
 const CROSS_EVENT_PROGRAMS = new Set(["ICONS", "HEROS8", "HEROES8", "HEROES", "HEROS", "HOFS"]);
+
+export function isCrossEventProgram(programId: string | null | undefined): boolean {
+  return Boolean(programId && CROSS_EVENT_PROGRAMS.has(normalizeProgramKey(programId)));
+}
+
+const GENERIC_EVENT_SUBTITLES = new Set([
+  "prime",
+  "base",
+  "icon",
+  "icons",
+  "hero",
+  "heroes",
+  "classic",
+  "classics",
+  "hof",
+  "hofs",
+  "legend",
+  "legends",
+]);
+
+/**
+ * Extract the normalized event prefix from a RenderZ card subtitle, e.g.:
+ * - "Winter Wonders 27 Premium Icon Player" -> "winter wonders 27"
+ * - "Winter Wonders 27 Player" -> "winter wonders 27"
+ * - "Shapeshifters Hero Player" -> "shapeshifters"
+ * Returns null for generic non-event subtitles ("Prime Icon Player", etc.).
+ */
+export function extractEventSubtitlePrefix(
+  programName: string | null | undefined,
+): string | null {
+  if (!programName) {
+    return null;
+  }
+  const cleaned = programName
+    .trim()
+    .replace(/\s+/g, " ")
+    .replace(
+      /\s+(?:premium\s+)?(?:icons?|hero(?:es)?|classics?|hofs?)?\s*player$/i,
+      "",
+    )
+    .trim()
+    .toLowerCase();
+  if (
+    cleaned.length < 3 ||
+    GENERIC_EVENT_SUBTITLES.has(cleaned) ||
+    cleaned.startsWith("fc base")
+  ) {
+    return null;
+  }
+  return cleaned;
+}
 
 const eventNames = RENDERZ_PROGRAM_CATALOG.flatMap((entry) =>
   (entry.names ?? []).map((name) => ({

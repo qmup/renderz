@@ -10,6 +10,7 @@ import { ensurePlayerColorColumns } from "../src/db/player-columns";
 import { ensurePlayerListIndexes } from "../src/db/player-list-indexes";
 import { getPostgresDb } from "../src/db/postgres";
 import { players } from "../src/db/postgres-schema";
+import { backfillMissingEventProgramIds } from "../src/lib/catalog/event-program-resolver";
 import { eventProgramIdFor } from "../src/lib/catalog/programs";
 
 const WRITE_SLICE = 500;
@@ -53,7 +54,10 @@ async function main() {
     `);
     updated += result.rowCount ?? 0;
   }
-  console.log(`cards=${rows.length} changed=${changes.length} updated=${updated}`);
+  const dynamicLinked = await backfillMissingEventProgramIds(db);
+  console.log(
+    `cards=${rows.length} changed=${changes.length} updated=${updated} dynamicLinked=${dynamicLinked}`,
+  );
   process.exit(0);
 }
 
