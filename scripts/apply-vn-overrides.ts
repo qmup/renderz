@@ -27,6 +27,7 @@ import {
   nextVnLockedAt,
 } from "../src/db/vn-lock-guard";
 import { recordVnAuditLog } from "../src/lib/admin/audit-log";
+import { upsertProgramOvrRules } from "../src/lib/admin/program-ovr-rules";
 import { clearPlayerListCache } from "../src/lib/catalog/postgres-repository";
 import { getPlayerCatalog } from "../src/lib/catalog/runtime";
 import {
@@ -343,6 +344,11 @@ async function main() {
   let programRestored = 0;
 
   if (offsetProgramIds.length > 0) {
+    if (opts.apply) {
+      for (const [programId, offset] of Object.entries(config.programOvrOffsets)) {
+        await upsertProgramOvrRules(db, [programId], offset, now);
+      }
+    }
     const programRows = await db
       .select({
         id: players.id,

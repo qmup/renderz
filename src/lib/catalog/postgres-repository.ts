@@ -17,6 +17,7 @@ import {
 import type { PostgresDatabase } from "@/db/postgres";
 import { ingestJobs, playerAssets, players } from "@/db/postgres-schema";
 import { nextVnLockedAt } from "@/db/vn-lock-guard";
+import { findProgramOvrRule } from "@/lib/admin/program-ovr-rules";
 import { applyCardNameColors } from "@/lib/catalog/card-name-color";
 import {
   clearPlayerListCache,
@@ -766,6 +767,8 @@ export class PostgresPlayerCatalog implements PlayerCatalog {
       .select({
         discoveredAt: players.discoveredAt,
         vnLockedAt: players.vnLockedAt,
+        programId: players.programId,
+        eventProgramId: players.eventProgramId,
       })
       .from(players)
       .where(eq(players.id, parsed.id))
@@ -807,6 +810,34 @@ export class PostgresPlayerCatalog implements PlayerCatalog {
     }
     if (options?.archivedAt !== undefined) {
       lockFields.archivedAt = options.archivedAt;
+    }
+
+    // Auto-apply active VN program OVR rule when syncing a brand-new card (or
+    // enriching a seed/unclassified card that just received its program id).
+    const isNewOrNewlyClassified =
+      !existingRow ||
+      (!existingRow.programId && Boolean(baseRow.programId)) ||
+      (!existingRow.eventProgramId && Boolean(baseRow.eventProgramId));
+    if (
+      !isLocked &&
+      !options?.allowLockedOverwrite &&
+      options?.vnLockedAt === undefined &&
+      isNewOrNewlyClassified &&
+      baseRow.rating > 0
+    ) {
+      const rule = await findProgramOvrRule(this.db, {
+        programId: baseRow.programId,
+        eventProgramId: baseRow.eventProgramId,
+      });
+      if (rule) {
+        const adjustedRating = Math.max(1, baseRow.rating + rule.ovrOffset);
+        baseRow.vnBaseRating = baseRow.rating;
+        baseRow.rating = adjustedRating;
+        lockFields.vnLockedAt = Date.now();
+        console.log(
+          `[vn-rule] auto-offset ${parsed.id} ${parsed.name} (${rule.programId}): ${baseRow.vnBaseRating} -> ${adjustedRating} (${rule.ovrOffset > 0 ? `+${rule.ovrOffset}` : rule.ovrOffset})`,
+        );
+      }
     }
 
     await this.db

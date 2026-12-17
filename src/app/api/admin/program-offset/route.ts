@@ -8,6 +8,7 @@ import {
 } from "@/db/vn-lock-guard";
 import { recordVnAuditLog } from "@/lib/admin/audit-log";
 import { requireAdmin } from "@/lib/admin/auth";
+import { upsertProgramOvrRules } from "@/lib/admin/program-ovr-rules";
 import { revalidateCatalogAfterAdminWrite } from "@/lib/admin/revalidate";
 import { resolveTargetVnRating } from "@/lib/catalog/vn-overrides";
 
@@ -42,10 +43,11 @@ export async function POST(request: Request) {
     ];
 
     const db = getPostgresDb();
+    const now = Date.now();
     if (!body.dryRun) {
       await ensureVnProtectionAndAuditSchema(db);
+      await upsertProgramOvrRules(db, programIds, body.offset, now);
     }
-    const now = Date.now();
 
     const rows = await db
       .select({
@@ -262,6 +264,7 @@ export async function POST(request: Request) {
       dryRun: body.dryRun,
       programIds,
       offset: body.offset,
+      autoSyncRule: body.offset === 0 ? null : body.offset,
       totalInProgram: rows.length,
       updated,
       restored,

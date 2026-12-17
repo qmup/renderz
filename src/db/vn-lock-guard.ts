@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import type { PostgresDatabase } from "@/db/postgres";
 
 export const VN_LOCK_TRIGGER_NAME = "trg_players_guard_vn_lock";
+export const VN_AUTO_OFFSET_TRIGGER_NAME = "trg_players_apply_vn_program_rule";
 
 const CREATE_AUDIT_LOGS_AND_LOCK_TRIGGER = `
 CREATE TABLE IF NOT EXISTS vn_ovr_audit_logs (
@@ -26,15 +27,85 @@ CREATE INDEX IF NOT EXISTS idx_vn_ovr_audit_logs_created_at
 CREATE INDEX IF NOT EXISTS idx_vn_ovr_audit_logs_player_id
   ON vn_ovr_audit_logs (player_id);
 
+CREATE TABLE IF NOT EXISTS vn_program_ovr_rules (
+  program_id text PRIMARY KEY,
+  ovr_offset integer NOT NULL,
+  updated_at bigint NOT NULL
+);
+
+CREATE OR REPLACE FUNCTION lookup_vn_program_ovr_offset(
+  p_event_program_id text,
+  p_program_id text
+)
+RETURNS integer
+LANGUAGE plpgsql
+STABLE
+AS $$
+DECLARE
+  v_offset integer;
+BEGIN
+  IF p_event_program_id IS NOT NULL AND p_event_program_id <> '' THEN
+    SELECT ovr_offset INTO v_offset
+    FROM vn_program_ovr_rules
+    WHERE program_id = p_event_program_id
+      AND ovr_offset <> 0
+    LIMIT 1;
+    IF v_offset IS NOT NULL THEN
+      RETURN v_offset;
+    END IF;
+  END IF;
+
+  IF p_program_id IS NOT NULL AND p_program_id <> '' THEN
+    SELECT ovr_offset INTO v_offset
+    FROM vn_program_ovr_rules
+    WHERE program_id = p_program_id
+      AND ovr_offset <> 0
+    LIMIT 1;
+    IF v_offset IS NOT NULL THEN
+      RETURN v_offset;
+    END IF;
+  END IF;
+
+  RETURN NULL;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION apply_vn_program_ovr_rule()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  v_offset integer;
+BEGIN
+  -- Auto-apply active per-program VN OVR rule to newly inserted unlocked cards
+  -- (works even if an older worker or external script inserts the card).
+  IF NEW.vn_locked_at IS NULL
+     AND NEW.vn_base_rating IS NULL
+     AND NEW.rating > 0
+     AND coalesce(current_setting('app.skip_vn_program_rule', true), '') <> 'on'
+  THEN
+    v_offset := lookup_vn_program_ovr_offset(NEW.event_program_id, NEW.program_id);
+    IF v_offset IS NOT NULL THEN
+      NEW.vn_base_rating := NEW.rating;
+      NEW.rating := GREATEST(1, NEW.rating + v_offset);
+      NEW.vn_locked_at := (extract(epoch from clock_timestamp()) * 1000)::bigint;
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
 CREATE OR REPLACE FUNCTION guard_vn_locked_player()
 RETURNS trigger
 LANGUAGE plpgsql
 AS $$
+DECLARE
+  v_offset integer;
 BEGIN
-  -- Protect VN-locked rows from accidental overwrites by RenderZ sync jobs
-  -- (including older VPS workers that do not filter on vn_locked_at).
-  -- Legitimate admin/CLI override writes change vn_locked_at (new timestamp or NULL on unlock)
-  -- or explicitly set app.allow_vn_locked_write = 'on'.
+  -- 1. Protect VN-locked rows from accidental overwrites by RenderZ sync jobs
+  --    (including older VPS workers that do not filter on vn_locked_at).
+  --    Legitimate admin/CLI override writes change vn_locked_at (new timestamp or NULL on unlock)
+  --    or explicitly set app.allow_vn_locked_write = 'on'.
   IF OLD.vn_locked_at IS NOT NULL
      AND NEW.vn_locked_at IS NOT DISTINCT FROM OLD.vn_locked_at
      AND coalesce(current_setting('app.allow_vn_locked_write', true), '') <> 'on'
@@ -53,10 +124,35 @@ BEGIN
     NEW.vn_base_rating := OLD.vn_base_rating;
     NEW.vn_locked_at := OLD.vn_locked_at;
     NEW.fetched_at := OLD.fetched_at;
+  -- 2. When a newly discovered seed/unclassified card gains its program_id or
+  --    event_program_id during enrichment, auto-apply any active VN program rule.
+  ELSIF OLD.vn_locked_at IS NULL
+     AND NEW.vn_locked_at IS NULL
+     AND OLD.vn_base_rating IS NULL
+     AND NEW.vn_base_rating IS NULL
+     AND NEW.rating > 0
+     AND (
+       NEW.program_id IS DISTINCT FROM OLD.program_id
+       OR NEW.event_program_id IS DISTINCT FROM OLD.event_program_id
+     )
+     AND coalesce(current_setting('app.skip_vn_program_rule', true), '') <> 'on'
+  THEN
+    v_offset := lookup_vn_program_ovr_offset(NEW.event_program_id, NEW.program_id);
+    IF v_offset IS NOT NULL THEN
+      NEW.vn_base_rating := NEW.rating;
+      NEW.rating := GREATEST(1, NEW.rating + v_offset);
+      NEW.vn_locked_at := (extract(epoch from clock_timestamp()) * 1000)::bigint;
+    END IF;
   END IF;
   RETURN NEW;
 END;
 $$;
+
+DROP TRIGGER IF EXISTS ${VN_AUTO_OFFSET_TRIGGER_NAME} ON players;
+CREATE TRIGGER ${VN_AUTO_OFFSET_TRIGGER_NAME}
+BEFORE INSERT ON players
+FOR EACH ROW
+EXECUTE FUNCTION apply_vn_program_ovr_rule();
 
 DROP TRIGGER IF EXISTS ${VN_LOCK_TRIGGER_NAME} ON players;
 CREATE TRIGGER ${VN_LOCK_TRIGGER_NAME}
@@ -68,8 +164,9 @@ EXECUTE FUNCTION guard_vn_locked_player();
 let pending: Promise<void> | undefined;
 
 /**
- * Idempotently ensures the Postgres BEFORE UPDATE trigger guarding `vn_locked_at`
- * rows and the `vn_ovr_audit_logs` table both exist.
+ * Idempotently ensures the Postgres BEFORE INSERT/UPDATE triggers guarding
+ * `vn_locked_at` rows, auto-applying `vn_program_ovr_rules`, and the
+ * `vn_ovr_audit_logs` table all exist.
  */
 export function ensureVnProtectionAndAuditSchema(
   db: PostgresDatabase,

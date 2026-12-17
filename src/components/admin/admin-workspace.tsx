@@ -104,6 +104,7 @@ const AUDIT_ACTION_LABELS: Record<VnAuditLogRecord["action"], string> = {
   player_unlock: "Mở khóa cầu thủ",
   custom_player: "Thẻ độc quyền VN",
   cli_override: "CLI vn:apply",
+  sync_auto_offset: "Tự động khi sync",
 };
 
 function formatAuditTime(ms: number): string {
@@ -221,6 +222,14 @@ export function AdminWorkspace({
   const [dbLockTriggerActive, setDbLockTriggerActive] = useState<boolean | null>(
     null,
   );
+  const [activeProgramRules, setActiveProgramRules] = useState<
+    Array<{
+      programId: string;
+      label: string;
+      ovrOffset: number;
+      updatedAt: number;
+    }>
+  >([]);
 
   const loadAuditLogs = useCallback(async () => {
     setAuditLoading(true);
@@ -230,9 +239,16 @@ export function AdminWorkspace({
       const data = (await res.json()) as {
         logs: VnAuditLogRecord[];
         dbLockTriggerActive?: boolean;
+        activeRules?: Array<{
+          programId: string;
+          label: string;
+          ovrOffset: number;
+          updatedAt: number;
+        }>;
       };
       setAuditLogs(data.logs ?? []);
       setDbLockTriggerActive(Boolean(data.dbLockTriggerActive));
+      setActiveProgramRules(data.activeRules ?? []);
     } finally {
       setAuditLoading(false);
     }
@@ -675,7 +691,28 @@ export function AdminWorkspace({
               nhanh OVR, chỉ số, PlayStyle, Chỉ số ẩn và thẻ độc quyền VN.
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="flex flex-col gap-4">
+            {activeProgramRules.length > 0 && (
+              <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs">
+                <div className="mb-1.5 font-semibold text-emerald-700 dark:text-emerald-300">
+                  Quy tắc tự động chỉnh OVR khi sync ({activeProgramRules.length} mùa đang bật):
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {activeProgramRules.map((rule) => (
+                    <Badge
+                      key={rule.programId}
+                      variant="outline"
+                      className="border-emerald-500/40 bg-background gap-1 font-normal text-[11px]"
+                    >
+                      <span>{rule.label}</span>
+                      <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                        {rule.ovrOffset > 0 ? `+${rule.ovrOffset}` : rule.ovrOffset}
+                      </span>
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+            )}
             <form onSubmit={handleLogin} className="flex flex-col gap-3">
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="admin-password">Mật khẩu Admin</Label>
@@ -1280,11 +1317,40 @@ export function AdminWorkspace({
               <CardDescription>
                 Chọn một hoặc nhiều sự kiện cùng lúc. Hệ thống tính theo OVR gốc{" "}
                 <code className="text-xs">vn_base_rating</code> nên bấm nhiều
-                lần không bị cộng dồn; bấm <strong>Reset về OVR gốc</strong> để
-                trả các sự kiện đã chọn về OVR ban đầu và mở khóa.
+                lần không bị cộng dồn, đồng thời{" "}
+                <strong>tự lưu quy tắc cho sync</strong> để thẻ mới cùng mùa tự
+                động cộng/trừ OVR theo mức này. Bấm{" "}
+                <strong>Reset về OVR gốc</strong> để trả về OVR ban đầu, mở
+                khóa và tắt quy tắc tự động.
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
+              {programOptions.some((p) => p.autoOvrOffset !== null) && (
+                <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-2.5 text-xs">
+                  <div className="mb-1.5 font-semibold text-emerald-700 dark:text-emerald-300">
+                    Quy tắc tự động khi sync thẻ mới (đang bật):
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {programOptions
+                      .filter((p) => p.autoOvrOffset !== null)
+                      .map((p) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => toggleBatchProgram(p.id)}
+                          className="border-emerald-500/40 bg-background hover:bg-emerald-500/10 inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium"
+                        >
+                          <span>{p.label}</span>
+                          <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                            {p.autoOvrOffset! > 0
+                              ? `+${p.autoOvrOffset}`
+                              : p.autoOvrOffset}
+                          </span>
+                        </button>
+                      ))}
+                  </div>
+                </div>
+              )}
               {/* Program multi-select */}
               <div className="flex flex-col gap-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1372,6 +1438,14 @@ export function AdminWorkspace({
                             ({prog.totalCount})
                           </span>
                         </span>
+                        {prog.autoOvrOffset !== null && (
+                          <Badge
+                            variant="secondary"
+                            className="h-4 shrink-0 bg-emerald-500/15 px-1 font-mono text-[10px] text-emerald-700 dark:text-emerald-300"
+                          >
+                            Auto {prog.autoOvrOffset > 0 ? `+${prog.autoOvrOffset}` : prog.autoOvrOffset}
+                          </Badge>
+                        )}
                         {prog.lockedCount > 0 && (
                           <Badge
                             variant="secondary"
@@ -1591,7 +1665,28 @@ export function AdminWorkspace({
               và ảnh. Có thể tải lên 1 ảnh thẻ trọn bộ (PNG/WebP) lên thẳng R2.
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="flex flex-col gap-4">
+            {activeProgramRules.length > 0 && (
+              <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs">
+                <div className="mb-1.5 font-semibold text-emerald-700 dark:text-emerald-300">
+                  Quy tắc tự động chỉnh OVR khi sync ({activeProgramRules.length} mùa đang bật):
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {activeProgramRules.map((rule) => (
+                    <Badge
+                      key={rule.programId}
+                      variant="outline"
+                      className="border-emerald-500/40 bg-background gap-1 font-normal text-[11px]"
+                    >
+                      <span>{rule.label}</span>
+                      <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                        {rule.ovrOffset > 0 ? `+${rule.ovrOffset}` : rule.ovrOffset}
+                      </span>
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+            )}
             <form
               onSubmit={handleCreateCustomPlayer}
               className="flex flex-col gap-4"
@@ -1827,7 +1922,28 @@ export function AdminWorkspace({
               </Button>
             </div>
           </CardHeader>
-          <CardContent>
+          <CardContent className="flex flex-col gap-4">
+            {activeProgramRules.length > 0 && (
+              <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs">
+                <div className="mb-1.5 font-semibold text-emerald-700 dark:text-emerald-300">
+                  Quy tắc tự động chỉnh OVR khi sync ({activeProgramRules.length} mùa đang bật):
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {activeProgramRules.map((rule) => (
+                    <Badge
+                      key={rule.programId}
+                      variant="outline"
+                      className="border-emerald-500/40 bg-background gap-1 font-normal text-[11px]"
+                    >
+                      <span>{rule.label}</span>
+                      <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                        {rule.ovrOffset > 0 ? `+${rule.ovrOffset}` : rule.ovrOffset}
+                      </span>
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+            )}
             {auditLoading && auditLogs.length === 0 ? (
               <p className="text-muted-foreground py-8 text-center text-xs">
                 Đang tải lịch sử...

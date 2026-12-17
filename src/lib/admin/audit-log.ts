@@ -5,7 +5,7 @@ import { ensureVnProtectionAndAuditSchema } from "@/db/vn-lock-guard";
 
 export type RecordVnAuditLogInput = {
   action: VnAuditAction;
-  source?: "admin_ui" | "cli";
+  source?: "admin_ui" | "cli" | "sync";
   summary: string;
   programIds?: string[];
   ovrOffset?: number | null;

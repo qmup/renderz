@@ -180,7 +180,14 @@ export type VnAuditAction =
   | "player_patch"
   | "player_unlock"
   | "custom_player"
-  | "cli_override";
+  | "cli_override"
+  | "sync_auto_offset";
+
+export const vnProgramOvrRules = pgTable("vn_program_ovr_rules", {
+  programId: text("program_id").primaryKey(),
+  ovrOffset: integer("ovr_offset").notNull(),
+  updatedAt: bigint("updated_at", { mode: "number" }).notNull(),
+});
 
 export const vnOvrAuditLogs = pgTable(
   "vn_ovr_audit_logs",

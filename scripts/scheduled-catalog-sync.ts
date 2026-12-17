@@ -34,6 +34,7 @@ import { ensurePlayerSearchIndex } from "../src/db/player-search";
 import { getPostgresDb } from "../src/db/postgres";
 import { ingestJobs, playerAssets, players } from "../src/db/postgres-schema";
 import { ensureVnProtectionAndAuditSchema } from "../src/db/vn-lock-guard";
+import { recordVnAuditLog } from "../src/lib/admin/audit-log";
 import { syncRedeemCodesFromFcmhub } from "../src/lib/codes/sync";
 import {
   BASE_CARD_SYNC_LIMIT,
@@ -689,6 +690,66 @@ async function main() {
     head.succeeded + refreshed.succeeded + drift.succeeded + selected.succeeded + baseCards.succeeded;
   const playerFailures =
     head.failed + refreshed.failed + drift.failed + selected.failed + baseCards.failed;
+
+  // Record audit log entries if any newly discovered cards automatically
+  // received a per-program VN OVR offset during this sync run.
+  try {
+    const autoAdjusted = await db.execute<{
+      prog: string;
+      ovr_offset: number;
+      n: number;
+      sample: Array<{ id: string; name: string; from: number; to: number }>;
+    }>(sql`
+      SELECT
+        coalesce(event_program_id, program_id, 'UNKNOWN') AS prog,
+        (rating - vn_base_rating)::int AS ovr_offset,
+        count(*)::int AS n,
+        (
+          SELECT coalesce(jsonb_agg(item), '[]'::jsonb)
+          FROM (
+            SELECT id, name, vn_base_rating AS "from", rating AS "to"
+            FROM players p2
+            WHERE p2.discovered_at >= ${startedAt}
+              AND p2.vn_locked_at >= ${startedAt}
+              AND p2.vn_base_rating IS NOT NULL
+              AND coalesce(p2.event_program_id, p2.program_id, 'UNKNOWN') = coalesce(p.event_program_id, p.program_id, 'UNKNOWN')
+              AND (p2.rating - p2.vn_base_rating) = (p.rating - p.vn_base_rating)
+            ORDER BY p2.rating DESC, p2.name ASC
+            LIMIT 6
+          ) item
+        ) AS sample
+      FROM players p
+      WHERE p.discovered_at >= ${startedAt}
+        AND p.vn_locked_at >= ${startedAt}
+        AND p.vn_base_rating IS NOT NULL
+        AND p.rating <> p.vn_base_rating
+      GROUP BY 1, 2
+      ORDER BY n DESC
+    `);
+    for (const row of autoAdjusted.rows) {
+      const offsetLabel =
+        row.ovr_offset > 0 ? `+${row.ovr_offset}` : String(row.ovr_offset);
+      await recordVnAuditLog(db, {
+        action: "sync_auto_offset",
+        source: "sync",
+        summary: `Sync tự động áp ${offsetLabel} OVR cho ${row.n} thẻ mới (${row.prog})`,
+        programIds: [row.prog],
+        ovrOffset: Number(row.ovr_offset),
+        affectedCount: Number(row.n),
+        details: {
+          mode: headOnly ? "head" : "full",
+          sample: row.sample ?? [],
+        },
+        createdAt: Date.now(),
+      });
+      console.log(
+        `vn auto-offset summary prog=${row.prog} offset=${offsetLabel} count=${row.n}`,
+      );
+    }
+  } catch (error) {
+    console.warn(`vn auto-offset audit log warning: ${describeError(error)}`);
+  }
+
   console.log(
     `catalog sync done players=${playersAdded} playerFailures=${playerFailures} uploaded=${uploadTotals.uploaded} imageFailures=${uploadTotals.requiredFailed}`,
   );

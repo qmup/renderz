@@ -5,6 +5,8 @@ import {
 } from "@/db/vn-lock-guard";
 import { listVnAuditLogs } from "@/lib/admin/audit-log";
 import { requireAdmin } from "@/lib/admin/auth";
+import { listProgramOvrRules } from "@/lib/admin/program-ovr-rules";
+import { programEventLabel } from "@/lib/catalog/programs";
 
 export const runtime = "nodejs";
 
@@ -20,14 +22,21 @@ export async function GET(request: Request) {
 
     const db = getPostgresDb();
     await ensureVnProtectionAndAuditSchema(db);
-    const [logs, dbLockTriggerActive] = await Promise.all([
+    const [logs, dbLockTriggerActive, rules] = await Promise.all([
       listVnAuditLogs(db, limit),
       isVnLockTriggerActive(db),
+      listProgramOvrRules(db),
     ]);
 
     return Response.json({
       ok: true,
       dbLockTriggerActive,
+      activeRules: rules.map((rule) => ({
+        programId: rule.programId,
+        label: programEventLabel(rule.programId),
+        ovrOffset: rule.ovrOffset,
+        updatedAt: rule.updatedAt,
+      })),
       logs,
     });
   } catch (error) {

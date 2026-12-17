@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { getPostgresDb } from "@/db/postgres";
 import { requireAdmin } from "@/lib/admin/auth";
+import { listProgramOvrRules } from "@/lib/admin/program-ovr-rules";
 import {
   normalizeProgramKey,
   programEventLabel,
@@ -27,6 +28,7 @@ export type AdminProgramOption = {
   label: string;
   totalCount: number;
   lockedCount: number;
+  autoOvrOffset: number | null;
 };
 
 type CachedOptions = {
@@ -57,7 +59,7 @@ export async function GET(request: Request) {
 
   const db = getPostgresDb();
 
-  const [psResult, trResult, progResult] = await Promise.all([
+  const [psResult, trResult, progResult, activeRules] = await Promise.all([
     db.execute<{
       id: string;
       key: string | null;
@@ -104,7 +106,12 @@ export async function GET(request: Request) {
       ORDER BY MAX(added_at) DESC NULLS LAST, COUNT(*) DESC
       LIMIT 150
     `),
+    listProgramOvrRules(db),
   ]);
+
+  const ruleOffsetByProgram = new Map(
+    activeRules.map((rule) => [rule.programId, rule.ovrOffset]),
+  );
 
   const playStyles: AdminPlayStyleOption[] = psResult.rows
     .map((row) => ({
@@ -169,6 +176,7 @@ export async function GET(request: Request) {
       label,
       totalCount,
       lockedCount,
+      autoOvrOffset: ruleOffsetByProgram.get(id) ?? null,
     }));
 
   cache = {
