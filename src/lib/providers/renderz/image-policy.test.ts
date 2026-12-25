@@ -20,6 +20,9 @@ describe("image-policy", () => {
     expect(
       parseAllowedImageUrl("https://images-v2.renderz.app/player_25?verify=1-a").hostname,
     ).toBe("images-v2.renderz.app");
+    expect(
+      parseAllowedImageUrl("https://vn.fcmhub.com/media/players/192119.png").hostname,
+    ).toBe("vn.fcmhub.com");
     expect(() => parseAllowedImageUrl("http://images-v2.renderz.app/x")).toThrow(
       ImageProxyRejectedError,
     );
@@ -59,6 +62,25 @@ describe("fetchAllowlistedImage", () => {
     });
     expect(accept).toContain("image/");
     expect(referer).toBe("https://www.renderz.app/");
+  });
+
+  it("sends FCMHub Referer and PNG-preferring Accept for vn.fcmhub.com media", async () => {
+    let accept = "";
+    let referer = "";
+    await fetchAllowlistedImage("https://vn.fcmhub.com/media/players/192119.png", {
+      lookupFn: publicLookup,
+      fetchImpl: async (_url, init) => {
+        const headers = new Headers(init.headers);
+        accept = headers.get("Accept") ?? "";
+        referer = headers.get("Referer") ?? "";
+        return new Response(png, {
+          status: 200,
+          headers: { "Content-Type": "image/png" },
+        });
+      },
+    });
+    expect(accept.startsWith("image/png")).toBe(true);
+    expect(referer).toBe("https://vn.fcmhub.com/");
   });
 
   it("fetches an allowlisted image without following off-allowlist redirects", async () => {

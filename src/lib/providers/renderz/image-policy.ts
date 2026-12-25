@@ -11,6 +11,7 @@ export const ALLOWED_IMAGE_HOSTS = new Set([
   "images-v2.renderz.app",
   "images-v2-unsigned.renderz.app",
   "cdn-p2.frzdb.net",
+  "vn.fcmhub.com",
 ]);
 
 export const IMAGE_FETCH_HEADERS = {
@@ -19,6 +20,20 @@ export const IMAGE_FETCH_HEADERS = {
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36",
   Referer: "https://www.renderz.app/",
 } as const;
+
+export function imageFetchHeadersForHost(
+  hostname: string,
+): Record<string, string> {
+  if (hostname.toLowerCase() === "vn.fcmhub.com") {
+    return {
+      // Request lossless PNG first so R2 .png keys and PNG decoders get PNG bytes.
+      Accept: "image/png,image/*;q=0.8,*/*;q=0.5",
+      "User-Agent": IMAGE_FETCH_HEADERS["User-Agent"],
+      Referer: "https://vn.fcmhub.com/",
+    };
+  }
+  return { ...IMAGE_FETCH_HEADERS };
+}
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 export const IMAGE_FETCH_TIMEOUT_MS = 10_000;
 

@@ -85,13 +85,6 @@ export function catalogRowNeedsEnrich(player: {
   );
 }
 
-export function formatFetchedAt(ms: number): string {
-  return new Intl.DateTimeFormat('en', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(ms);
-}
-
 /** Compact UTC calendar date shown on listing rows. Sort uses the full addedAt instant. */
 export function formatAddedDate(ms: number, locale = 'en'): string {
   return new Intl.DateTimeFormat(locale, {

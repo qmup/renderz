@@ -73,7 +73,6 @@ export type RankablePlayerRow = {
   nameColor?: string;
   ratingColor?: string;
   positionColor?: string;
-  starSigningsBuy?: number;
   addedAt?: number;
 };
 

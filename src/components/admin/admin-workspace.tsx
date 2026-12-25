@@ -691,28 +691,7 @@ export function AdminWorkspace({
               nhanh OVR, chỉ số, PlayStyle, Chỉ số ẩn và thẻ độc quyền VN.
             </CardDescription>
           </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            {activeProgramRules.length > 0 && (
-              <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs">
-                <div className="mb-1.5 font-semibold text-emerald-700 dark:text-emerald-300">
-                  Quy tắc tự động chỉnh OVR khi sync ({activeProgramRules.length} mùa đang bật):
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {activeProgramRules.map((rule) => (
-                    <Badge
-                      key={rule.programId}
-                      variant="outline"
-                      className="border-emerald-500/40 bg-background gap-1 font-normal text-[11px]"
-                    >
-                      <span>{rule.label}</span>
-                      <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                        {rule.ovrOffset > 0 ? `+${rule.ovrOffset}` : rule.ovrOffset}
-                      </span>
-                    </Badge>
-                  ))}
-                </div>
-              </div>
-            )}
+          <CardContent>
             <form onSubmit={handleLogin} className="flex flex-col gap-3">
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="admin-password">Mật khẩu Admin</Label>

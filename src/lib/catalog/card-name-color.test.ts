@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   applyCardNameColors,
   cardColorsFromAnimation,
-  cardNameColor,
   cardOvrColors,
   cardTextColors,
   normalizeHexColor,
@@ -11,6 +10,7 @@ import {
 
 const bg = (name: string) =>
   `https://images-v2.renderz.app/${name}?verify=1`;
+const cardNameColor = (url: string | undefined) => cardTextColors(url).name;
 
 describe("cardNameColor", () => {
   it("uses the anniversary icon brown and leaves the other anniversary frames white", () => {

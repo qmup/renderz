@@ -192,10 +192,6 @@ export function cardTextColors(
   return { name: CARD_NAME_WHITE, ...WHITE_OVR };
 }
 
-export function cardNameColor(backgroundAssetUrl: string | undefined): string {
-  return cardTextColors(backgroundAssetUrl).name;
-}
-
 /**
  * Rating / position fill when only the listing `nameColor` is available.
  * GE26 is the measured template where those two are not white.

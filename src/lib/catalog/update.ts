@@ -1,14 +1,18 @@
+import { getPostgresDb } from "@/db/postgres";
 import type { PlayerCatalog } from "@/lib/catalog/repository";
 import {
   idleCatalogUpdateStatus,
   type CatalogUpdateStatus,
 } from "@/lib/catalog/update-status";
-import { enqueueSitemapDiscoveries } from "@/lib/ingest/queue";
-import { runIngestBatch } from "@/lib/ingest/runner";
-import { takeSitemapHeadAsync } from "@/lib/ingest/sitemap-head";
-import type { PlayerDataSource } from "@/lib/providers/types";
+import { syncDraftsFromFcmhub } from "@/lib/draft/sync";
+import { FcmhubClient } from "@/lib/providers/fcmhub/client";
+import {
+  loadManuallyEditedPlayerIds,
+  upsertFcmhubCardBatch,
+  type SkillTreeTemplates,
+} from "@/lib/providers/fcmhub/sync-players";
 
-export const CATALOG_UPDATE_BATCH = 10;
+const LOCAL_FCMHUB_LATEST_PAGES = 4;
 
 const globalForUpdate = globalThis as typeof globalThis & {
   __catalogUpdate?: {
@@ -36,93 +40,71 @@ function patch(partial: Partial<CatalogUpdateStatus>): void {
   current.status = { ...current.status, ...partial };
 }
 
-async function countOpenDiscoveries(catalog: PlayerCatalog): Promise<number> {
-  return catalog.countOpenIngestJobs("discovery");
-}
-
-export async function runCatalogUpdate(
+async function runCatalogUpdate(
   catalog: PlayerCatalog,
-  source: PlayerDataSource,
   now = Date.now(),
 ): Promise<CatalogUpdateStatus> {
   patch({
     ...idleCatalogUpdateStatus,
     running: true,
     phase: "syncing",
-    message: "Reading sitemap for new player ids",
+    message: "Checking FCMHub VN for new players and drafts",
     error: undefined,
   });
 
-  const entries = await source.listSitemapEntries();
-  const fresh = await takeSitemapHeadAsync(entries, async (id) => {
-    return (await catalog.exists(id)) || (await catalog.isSkipped(id));
-  });
-  const discovered = await enqueueSitemapDiscoveries(catalog, fresh, now);
-  const remaining = await countOpenDiscoveries(catalog);
-  patch({
-    discovered,
-    remaining,
-    total: remaining,
-    phase: remaining > 0 ? "ingesting" : "done",
-    running: remaining > 0,
-    message:
-      remaining > 0
-        ? `Adding 0/${discovered}`
-        : "No new players",
-  });
+  const db = getPostgresDb();
+  const fcmhub = new FcmhubClient();
+  const manuallyEditedIds = await loadManuallyEditedPlayerIds(db);
+  const skillTreeTemplates: SkillTreeTemplates = new Map();
 
-  while (store().status.phase === "ingesting") {
-    const batch = await runIngestBatch(catalog, source, {
-      limit: CATALOG_UPDATE_BATCH,
-      now: Date.now(),
-      consecutiveOldStop: 0,
-      kind: "discovery",
+  let discovered = 0;
+  let succeeded = 0;
+  let processed = 0;
+
+  for (let page = 1; page <= LOCAL_FCMHUB_LATEST_PAGES; page += 1) {
+    const parsed = await fcmhub.listLatestPlayersPage(page, now);
+    if (parsed.cards.length === 0) break;
+
+    const batch = await upsertFcmhubCardBatch(db, catalog, parsed.cards, {
+      manuallyEditedIds,
+      skillTreeTemplates,
     });
-    const open = await countOpenDiscoveries(catalog);
-    const processed = store().status.processed + batch.processed;
-    const succeeded = store().status.succeeded + batch.succeeded;
-    const skipped = store().status.skipped + batch.skipped;
-    const failed = store().status.failed + batch.failed;
-    const retried = store().status.retried + batch.retried;
-    const total = Math.max(store().status.total, processed + open);
+    discovered += batch.inserted;
+    succeeded += batch.inserted + batch.updated;
+    processed += parsed.cards.length;
     patch({
+      discovered,
       processed,
       succeeded,
-      skipped,
-      failed,
-      retried,
-      remaining: open,
-      total,
-      message: open > 0 ? `Adding ${succeeded}/${total}` : undefined,
+      total: processed,
+      remaining: 0,
+      phase: "ingesting",
+      message:
+        succeeded > 0 ? `Synced ${succeeded} player${succeeded === 1 ? "" : "s"}` : "Checking…",
     });
-    if (batch.processed === 0) {
+
+    if (batch.inserted + batch.updated === 0) {
       break;
     }
   }
 
-  const open = await countOpenDiscoveries(catalog);
-  const failed = store().status.failed;
-  const succeeded = store().status.succeeded;
-  const alreadyIdle = store().status.phase === "done";
+  await syncDraftsFromFcmhub({ force: false }).catch(() => undefined);
+
   patch({
     running: false,
-    remaining: open,
-    phase: failed > 0 && succeeded === 0 ? "error" : "done",
-    message: alreadyIdle
-      ? store().status.message
-      : failed > 0
-        ? "Finished with some failed fetches"
+    remaining: 0,
+    phase: "done",
+    message:
+      discovered > 0
+        ? `Added ${discovered} new player${discovered === 1 ? "" : "s"}`
         : succeeded > 0
-          ? `Added ${succeeded} new player${succeeded === 1 ? "" : "s"}`
+          ? `Updated ${succeeded} player${succeeded === 1 ? "" : "s"}`
           : "No new players",
   });
   return getCatalogUpdateStatus();
 }
 
-export function startCatalogUpdate(
-  catalog: PlayerCatalog,
-  source: PlayerDataSource,
-): boolean {
+export function startCatalogUpdate(catalog: PlayerCatalog): boolean {
   const current = store();
   if (current.status.running || current.running) {
     return false;
@@ -133,7 +115,7 @@ export function startCatalogUpdate(
     phase: "syncing",
     message: "Starting catalog update",
   });
-  current.running = runCatalogUpdate(catalog, source)
+  current.running = runCatalogUpdate(catalog)
     .then(() => undefined)
     .catch((error) => {
       const message = error instanceof Error ? error.message : String(error);
@@ -152,9 +134,4 @@ export function startCatalogUpdate(
 
 export function waitForCatalogUpdate(): Promise<void> {
   return store().running ?? Promise.resolve();
-}
-
-export function resetCatalogUpdateForTests(): void {
-  store().status = { ...idleCatalogUpdateStatus };
-  store().running = null;
 }

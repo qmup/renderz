@@ -108,14 +108,14 @@ export function CatalogUpdateControl() {
       {label ? (
         <p
           aria-live="polite"
-          className="text-muted-foreground max-w-56 truncate text-right text-xs sm:max-w-72"
+          className="text-muted-foreground hidden max-w-56 truncate text-right text-xs md:block lg:max-w-72"
           title={status.error ?? label}
         >
           {label}
         </p>
       ) : null}
       {toastCount !== null ? (
-        <div className="fixed inset-x-0 bottom-4 z-50 flex justify-center px-4">
+        <div className="fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-50 flex justify-center px-4 md:bottom-4">
           <button
             type="button"
             className="border-border bg-background text-foreground shadow-sm hover:bg-muted max-w-sm rounded-md border px-4 py-2.5 text-sm"

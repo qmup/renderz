@@ -32,7 +32,7 @@ export function loopPublicSrc(upstreamUrl: string): string | undefined {
   return name ? withImageCdn(`/loops/${name}`) : undefined;
 }
 
-export function loopPublicFilePath(
+function loopPublicFilePath(
   upstreamUrl: string,
   cwd = process.cwd(),
 ): string | undefined {

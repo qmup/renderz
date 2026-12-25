@@ -6,10 +6,11 @@
  *   npx tsx scripts/ingest.ts run --limit 10
  *   npx tsx scripts/ingest.ts apply-cutoff --from-id 24036792
  */
-import { SKIP_REASON_TOO_OLD } from "../src/lib/catalog/eligibility";
 import { getPlayerCatalog } from "../src/lib/catalog/runtime";
 import { runIngestBatch, syncIngestQueue } from "../src/lib/ingest/runner";
 import { getRenderzSource } from "../src/lib/providers/renderz/renderz-source";
+
+const SKIP_REASON_TOO_OLD = "added_at_older_than_3_months";
 
 function argValue(name: string, fallback?: string): string | undefined {
   const index = process.argv.indexOf(name);
@@ -91,7 +92,6 @@ async function main() {
     while (true) {
       const result = await runIngestBatch(catalog, source, {
         limit,
-        consecutiveOldStop: 0,
         onProgress: (message) => console.log(message),
       });
       totals.processed += result.processed;

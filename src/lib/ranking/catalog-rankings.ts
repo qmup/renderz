@@ -81,7 +81,6 @@ async function computeRankingsSnapshot(): Promise<PositionRankingsSnapshot> {
       nameColor: players.nameColor,
       ratingColor: players.ratingColor,
       positionColor: players.positionColor,
-      starSigningsBuy: players.starSigningsBuy,
       addedAt: players.addedAt,
     })
     .from(players)
@@ -118,7 +117,6 @@ async function computeRankingsSnapshot(): Promise<PositionRankingsSnapshot> {
     nameColor: row.nameColor ?? undefined,
     ratingColor: row.ratingColor ?? undefined,
     positionColor: row.positionColor ?? undefined,
-    starSigningsBuy: row.starSigningsBuy ?? undefined,
     addedAt: row.addedAt ?? undefined,
   }));
 
@@ -161,11 +159,7 @@ export async function getPlayerPositionBadges(
 export type BestRankingFilters = {
   position: RankedPosition;
   includeAlt: boolean;
-  minOvr?: number;
-  maxOvr?: number;
-  minPlayStyleLevel?: number;
   auctionableOnly?: boolean;
-  inShopOnly?: boolean;
   search?: string;
   page: number;
   pageSize: number;
@@ -180,7 +174,6 @@ export type BestRankingQueryResult = {
   pageSize: number;
   totalPages: number;
   items: RankedPlayerEntry[];
-  positionCounts: Record<RankedPosition, number>;
 };
 
 export async function queryBestPlayersByPosition(
@@ -195,22 +188,7 @@ export async function queryBestPlayersByPosition(
 
   const filtered = baseList.filter((entry) => {
     const p = entry.player;
-    if (filters.minOvr !== undefined && p.rating < filters.minOvr) {
-      return false;
-    }
-    if (filters.maxOvr !== undefined && p.rating > filters.maxOvr) {
-      return false;
-    }
     if (filters.auctionableOnly && p.auctionable !== true) {
-      return false;
-    }
-    if (filters.inShopOnly && p.starSigningsBuy === undefined) {
-      return false;
-    }
-    if (
-      filters.minPlayStyleLevel !== undefined &&
-      !p.playStyles.some((ps) => (ps.level ?? 1) >= filters.minPlayStyleLevel!)
-    ) {
       return false;
     }
     if (needle) {
@@ -227,13 +205,6 @@ export async function queryBestPlayersByPosition(
   const safePage = Math.max(1, Math.min(filters.page, totalPages));
   const start = (safePage - 1) * filters.pageSize;
 
-  const positionCounts = {} as Record<RankedPosition, number>;
-  for (const [pos, list] of Object.entries(
-    filters.includeAlt ? snap.withAltByPosition : snap.primaryByPosition,
-  )) {
-    positionCounts[pos as RankedPosition] = list.length;
-  }
-
   return {
     position: filters.position,
     includeAlt: filters.includeAlt,
@@ -243,6 +214,5 @@ export async function queryBestPlayersByPosition(
     pageSize: filters.pageSize,
     totalPages,
     items: filtered.slice(start, start + filters.pageSize),
-    positionCounts,
   };
 }

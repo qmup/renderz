@@ -20,7 +20,6 @@ import {
   type PlayerImageKind,
 } from '@/lib/domain/player';
 import {
-  ImageProxyRejectedError,
   isAppError,
   NotFoundError,
 } from '@/lib/http/errors';

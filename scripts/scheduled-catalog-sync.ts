@@ -1,32 +1,36 @@
 /**
- * Keep the Postgres catalog aligned with RenderZ, then upload card art to R2.
+ * Keep the Postgres catalog aligned with FC Mobile VN (vn.fcmhub.com as primary
+ * source for VN OVR, VN stats, VN-exclusive events, Star Signings prices, card
+ * art, and drafts), then upload missing art & program logos to R2
+ * and run a lightweight secondary RenderZ pass for animated LOOP sprites &
+ * missing Skill Trees.
  *
- *   npx tsx scripts/scheduled-catalog-sync.ts
+ *   npx tsx --env-file=.env.local scripts/scheduled-catalog-sync.ts
  *
- * Order, so a new event is not stuck behind the base-card backlog or OVR-sorted
- * sitemap streak:
- *   1. Sitemap head (brand-new high-OVR ids, Icons, Heroes).
- *   2. Discover programs from RenderZ /programs (newest first), search every
- *      new and kept program, and upload missing program logos from signed
- *      /programs URLs.
- *   3. Refresh promo cards added in the last 14 days (OVR, price, traits,
- *      playstyles, colors, art). Base gold/silver are not in this slice.
- *   4. Page all RenderZ cards by asset id and re-fetch stored cards whose OVR
- *      or position moved (base re-ratings, older promo upgrades).
- *   5. Missing base gold/silver, 1,500 per run.
+ * Order:
+ *   1. Sync draft pools (`vn.fcmhub.com/drafts`).
+ *   2. Discover programs from `vn.fcmhub.com/programs` (newest first, including
+ *      VN-exclusive events like VTF26 / VJ26 / LNYV26 / V_ALLSTAR) and upload
+ *      missing program logos to R2.
+ *   3. Page newest cards from `vn.fcmhub.com/players?sort=latest` (24 cards/req)
+ *      and upsert native VN OVR, stats, traits, playstyles, prices, and art.
+ *   4. Page new & active event programs from `vn.fcmhub.com/programs/<slug>`
+ *      (including cross-event Icon/Hero/Classic cards with explicit `event_program_id`).
+ *   5. Ensure every card referenced by live/upcoming drafts exists in `players`.
+ *   6. Secondary RenderZ pass (non-fatal): fill ONLY animated `loop-f*` sprite
+ *      sheets, missing `skills` trees, `skill-*` icons, and `relatedCardIds`
+ *      without ever overwriting FCMHub VN OVR or stats.
+ *   7. Backfill any remaining `event_program_id` links and reconcile draft
+ *      `program_id` rows.
  *
- * CATALOG_SYNC_MODE=head runs step 1 + brand-new upstream programs + missing
- * program logos (and skips the 3-day image heal), for frequent checks while
- * RenderZ is publishing a new event.
- *
- * One run stops at CATALOG_SYNC_BUDGET_MS so the next schedule can continue.
- * Requires DATABASE_URL and S3_ENDPOINT + S3_ACCESS_KEY_ID + S3_SECRET_ACCESS_KEY
- * with write access to the R2 bucket $S3_BUCKET.
+ * CATALOG_SYNC_MODE=head runs a fast pass (latest pages + newest/active programs
+ * + drafts + capped RenderZ LOOP/skill check).
+ * CATALOG_SYNC_MODE=full runs a deeper pass across kept programs + 3-day R2 heal.
  */
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { PutObjectCommand } from "@aws-sdk/client-s3";
-import { and, eq, gte, inArray, isNull, lt, notInArray, or, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, sql } from "drizzle-orm";
 import { isPostgresConfigured } from "../src/db/database-config";
 import { ensurePlayerColorColumns } from "../src/db/player-columns";
 import { ensurePlayerListIndexes } from "../src/db/player-list-indexes";
@@ -34,40 +38,20 @@ import { ensurePlayerSearchIndex } from "../src/db/player-search";
 import { getPostgresDb } from "../src/db/postgres";
 import { ingestJobs, playerAssets, players } from "../src/db/postgres-schema";
 import { ensureVnProtectionAndAuditSchema } from "../src/db/vn-lock-guard";
-import { recordVnAuditLog } from "../src/lib/admin/audit-log";
-import { syncRedeemCodesFromFcmhub } from "../src/lib/codes/sync";
-import {
-  BASE_CARD_SYNC_LIMIT,
-  BASE_PROGRAM_GOLD,
-  BASE_PROGRAM_SILVER,
-  enqueueBaseCardDiscoveries,
-} from "../src/lib/catalog/base-cards";
-import {
-  isPlayerCardImageKind,
-  isPlayerLoopImageKind,
-} from "../src/lib/domain/player";
-import type { IngestJobKind } from "../src/lib/catalog/repository";
-import {
-  catalogProgramLogoSlugs,
-  programLogoSlug,
-  programLogoUpstreamUrl,
-} from "../src/lib/catalog/programs";
+import { enqueueBaseCardDiscoveries } from "../src/lib/catalog/base-cards";
 import { backfillMissingEventProgramIds } from "../src/lib/catalog/event-program-resolver";
-import {
-  programIdsToSync,
-  programLogoUrlsBySlug,
-  RECENT_REFRESH_LIMIT,
-  RECENT_REFRESH_MS,
-  selectDriftedCards,
-  selectRecentRefreshIds,
-  type StoredCardSummary,
-} from "../src/lib/catalog/sync-plan";
-import { isDeclinedSyncProgram } from "../src/lib/catalog/sync-programs";
-import { takeSitemapHead } from "../src/lib/ingest/sitemap-head";
 import {
   planCatalogUploads,
   type CatalogUploadCandidate,
 } from "../src/lib/catalog/object-keys";
+import {
+  catalogProgramLogoSlugs,
+  isCrossEventProgram,
+  programLogoSlug,
+  programLogoUpstreamUrl,
+} from "../src/lib/catalog/programs";
+import type { IngestJobKind } from "../src/lib/catalog/repository";
+import { getPlayerCatalog } from "../src/lib/catalog/runtime";
 import {
   CATALOG_OBJECT_CACHE_CONTROL,
   catalogBucket,
@@ -75,35 +59,52 @@ import {
   objectExists,
   uploadCatalogObjects,
 } from "../src/lib/catalog/s3-uploads";
-import { getPlayerCatalog } from "../src/lib/catalog/runtime";
+import { isDeclinedSyncProgram } from "../src/lib/catalog/sync-programs";
+import {
+  isPlayerCardImageKind,
+  isPlayerLoopImageKind,
+} from "../src/lib/domain/player";
+import {
+  readStoredDraftConfigs,
+  reconcileStoredDraftProgramIds,
+  syncDraftsFromFcmhub,
+} from "../src/lib/draft/sync";
 import { runIngestBatch } from "../src/lib/ingest/runner";
+import { FcmhubClient } from "../src/lib/providers/fcmhub/client";
 import {
-  isBaseGoldOrSilverArt,
-  listBaseCardEntries,
-  listSourceCardEntries,
-  searchCardsAfter,
-  type BaseCardSearchEntry,
-} from "../src/lib/providers/renderz/base-card-search";
-import { RenderzClient } from "../src/lib/providers/renderz/client";
+  fcmhubProgramSlugToId,
+  type FcmhubProgramTile,
+} from "../src/lib/providers/fcmhub/player-parser";
+import {
+  enrichRecentCardsLoopAndSkillsFromRenderz,
+  loadManuallyEditedPlayerIds,
+  upsertFcmhubCardBatch,
+  type SkillTreeTemplates,
+} from "../src/lib/providers/fcmhub/sync-players";
 import { fetchAllowlistedImage } from "../src/lib/providers/renderz/image-proxy";
-import {
-  listUpstreamPrograms,
-  type UpstreamProgramEntry,
-} from "../src/lib/providers/renderz/programs-parser";
 import { getRenderzSource } from "../src/lib/providers/renderz/renderz-source";
 
 const DB_ATTEMPTS = 3;
 const DEFAULT_SYNC_BUDGET_MS = 165 * 60 * 1000;
-const INGEST_SLICE = 15;
 const IMAGE_HEAL_MS = 3 * 24 * 60 * 60 * 1000;
-const PROGRAM_LOGO_LIMIT = 20;
+const PROGRAM_LOGO_LIMIT = 30;
+const HEAD_LATEST_MAX_PAGES = 12;
+const FULL_LATEST_MAX_PAGES = 25;
+const HEAD_PROGRAM_PAGES_CAP = 12;
+const FULL_PROGRAM_PAGES_CAP = 50;
+const CROSS_EVENT_HEAD_PAGES_CAP = 5;
+const CROSS_EVENT_FULL_PAGES_CAP = 15;
+const HEAD_RENDERZ_ENRICH_LIMIT = 160;
+const FULL_RENDERZ_ENRICH_LIMIT = 300;
 
 function describeError(error: unknown): string {
   if (!(error instanceof Error)) {
     return String(error);
   }
   const cause = (error as { cause?: unknown }).cause;
-  return cause instanceof Error ? `${error.message} (${cause.message})` : error.message;
+  return cause instanceof Error
+    ? `${error.message} (${cause.message})`
+    : error.message;
 }
 
 async function withDbRetry<T>(label: string, fn: () => Promise<T>): Promise<T> {
@@ -136,46 +137,6 @@ function syncDeadline(startedAt: number): number {
   return startedAt + budget;
 }
 
-async function ingestQueuedPlayers(
-  deadline: number,
-  label: string,
-  afterSlice?: (since: number) => Promise<void>,
-  kind: IngestJobKind = "discovery",
-): Promise<{ succeeded: number; failed: number; idle: boolean }> {
-  const catalog = getPlayerCatalog();
-  const source = getRenderzSource();
-  const totals = { succeeded: 0, failed: 0, idle: false };
-  let processed = 0;
-  let sliceStart = Date.now();
-  while (Date.now() < deadline) {
-    const batch = await runIngestBatch(catalog, source, {
-      limit: 1,
-      consecutiveOldStop: 0,
-      kind,
-      onProgress: (message) => console.log(message),
-    });
-    if (batch.processed === 0) {
-      totals.idle = true;
-      break;
-    }
-    totals.succeeded += batch.succeeded;
-    totals.failed += batch.failed;
-    processed += 1;
-    if (processed % INGEST_SLICE === 0) {
-      console.log(
-        `${label} ${processed} players=${totals.succeeded} failures=${totals.failed}`,
-      );
-      await afterSlice?.(sliceStart);
-      sliceStart = Date.now();
-    }
-  }
-  await afterSlice?.(sliceStart);
-  console.log(
-    `${label} done players=${totals.succeeded} failures=${totals.failed} idle=${totals.idle}`,
-  );
-  return totals;
-}
-
 async function clearOpenJobs(kind: IngestJobKind): Promise<number> {
   const db = getPostgresDb();
   const cleared = await db
@@ -187,285 +148,6 @@ async function clearOpenJobs(kind: IngestJobKind): Promise<number> {
       ),
     );
   return cleared.rowCount ?? 0;
-}
-
-async function storedProgramIds(): Promise<string[]> {
-  const db = getPostgresDb();
-  const rows = await db.execute<{ programId: string }>(sql`
-    SELECT program_id AS "programId"
-    FROM players
-    WHERE program_id IS NOT NULL AND program_id <> ''
-    GROUP BY program_id
-    ORDER BY max(added_at) DESC NULLS LAST
-  `);
-  return rows.rows.map((row) => row.programId);
-}
-
-async function loadUpstreamPrograms(
-  headOnly: boolean,
-): Promise<UpstreamProgramEntry[]> {
-  const client = new RenderzClient();
-  try {
-    const programs = await listUpstreamPrograms(client, {
-      maxPages: headOnly ? 1 : 10,
-      shouldStopAfterPage: (page) =>
-        page.length > 0 && page.every((entry) => isDeclinedSyncProgram(entry.id)),
-    });
-    console.log(`upstream programs=${programs.length}`);
-    return programs;
-  } catch (error) {
-    console.error(`upstream programs failed ${describeError(error)}`);
-    return [];
-  }
-}
-
-async function discoverSelectedPrograms(
-  startedAt: number,
-  deadline: number,
-  upstreamProgramIds: readonly string[],
-  afterSlice?: (since: number) => Promise<void>,
-  newOnly = false,
-): Promise<{ succeeded: number; failed: number; idle: boolean }> {
-  if (Date.now() >= deadline) {
-    return { succeeded: 0, failed: 0, idle: false };
-  }
-  const catalog = getPlayerCatalog();
-  const client = new RenderzClient();
-  return withDbRetry("selected programs", async () => {
-    const db = getPostgresDb();
-    const stored = await storedProgramIds();
-    const allToSync = programIdsToSync(stored, upstreamProgramIds);
-    const headSet = new Set([
-      ...upstreamProgramIds,
-      "PROGRAM_ICONS",
-      "PROGRAM_HEROS8",
-    ]);
-    const programIds = newOnly
-      ? allToSync.filter((id) => headSet.has(id))
-      : allToSync;
-    const extras = allToSync.length - programIdsToSync([]).length;
-    console.log(
-      `programs=${programIds.length} newEvents=${extras} headPrograms=${newOnly}`,
-    );
-    if (programIds.length === 0) {
-      return { succeeded: 0, failed: 0, idle: true };
-    }
-    const existingRows = await db.select({ id: players.id }).from(players);
-    const existing = new Set(existingRows.map((row) => row.id));
-    console.log(`known players=${existing.size}`);
-    const pending: Array<{ id: string; slug: string }> = [];
-    for (const programId of programIds) {
-      if (Date.now() >= deadline) {
-        break;
-      }
-      const listed = await listSourceCardEntries(programId, client);
-      const missing = listed.filter((entry) => !existing.has(entry.id));
-      pending.push(...missing);
-      console.log(
-        `program ${programId} listed=${listed.length} missing=${missing.length}`,
-      );
-    }
-    console.log(`selected programs pending=${pending.length}`);
-    if (pending.length === 0) {
-      return { succeeded: 0, failed: 0, idle: true };
-    }
-    await enqueueBaseCardDiscoveries(catalog, pending, startedAt);
-    return ingestQueuedPlayers(deadline, "selected programs", afterSlice);
-  });
-}
-
-async function discoverSitemapHead(
-  startedAt: number,
-  deadline: number,
-  afterSlice?: (since: number) => Promise<void>,
-): Promise<{ succeeded: number; failed: number; idle: boolean }> {
-  if (Date.now() >= deadline) {
-    return { succeeded: 0, failed: 0, idle: false };
-  }
-  const catalog = getPlayerCatalog();
-  const source = getRenderzSource();
-  console.log("reading sitemap head");
-  const entries = await source.listSitemapEntries();
-  return withDbRetry("sitemap head", async () => {
-    const db = getPostgresDb();
-    const existingRows = await db.select({ id: players.id }).from(players);
-    const skippedRows = await db
-      .select({ playerId: ingestJobs.playerId })
-      .from(ingestJobs)
-      .where(eq(ingestJobs.status, "skipped"));
-    const settled = new Set([
-      ...existingRows.map((row) => row.id),
-      ...skippedRows.map((row) => row.playerId),
-    ]);
-    const fresh = takeSitemapHead(entries, (id) => settled.has(id));
-    console.log(`sitemap=${entries.length} head=${fresh.length}`);
-    if (fresh.length === 0) {
-      return { succeeded: 0, failed: 0, idle: true };
-    }
-    await enqueueBaseCardDiscoveries(catalog, fresh, startedAt);
-    return ingestQueuedPlayers(deadline, "sitemap head", afterSlice);
-  });
-}
-
-async function discoverBaseCards(
-  startedAt: number,
-  deadline: number,
-  prelisted?: readonly BaseCardSearchEntry[],
-  afterSlice?: (since: number) => Promise<void>,
-): Promise<{ succeeded: number; failed: number; idle: boolean }> {
-  const catalog = getPlayerCatalog();
-  const listed =
-    prelisted !== undefined
-      ? [...prelisted]
-      : (console.log("reading base gold and silver cards"),
-        await listBaseCardEntries());
-  console.log(`base cards listed=${listed.length}`);
-  return withDbRetry("base cards", async () => {
-    const db = getPostgresDb();
-    const existingRows = await db.select({ id: players.id }).from(players);
-    const existing = new Set(existingRows.map((row) => row.id));
-    const pending = listed
-      .filter((entry) => !existing.has(entry.id))
-      .slice(0, BASE_CARD_SYNC_LIMIT);
-    console.log(`base cards pending=${pending.length} limit=${BASE_CARD_SYNC_LIMIT}`);
-    if (pending.length === 0 || Date.now() >= deadline) {
-      return { succeeded: 0, failed: 0, idle: pending.length === 0 };
-    }
-    await enqueueBaseCardDiscoveries(catalog, pending, startedAt);
-    return ingestQueuedPlayers(deadline, "base cards", afterSlice);
-  });
-}
-
-async function refreshRecentPlayers(
-  startedAt: number,
-  deadline: number,
-  afterSlice?: (since: number) => Promise<void>,
-): Promise<{ succeeded: number; failed: number; idle: boolean }> {
-  if (Date.now() >= deadline) {
-    return { succeeded: 0, failed: 0, idle: false };
-  }
-  const catalog = getPlayerCatalog();
-  return withDbRetry("recent refresh", async () => {
-    const db = getPostgresDb();
-    const cutoff = startedAt - RECENT_REFRESH_MS;
-    const rows = await db
-      .select({
-        id: players.id,
-        slug: players.slug,
-        addedAt: players.addedAt,
-        fetchedAt: players.fetchedAt,
-        programId: players.programId,
-      })
-      .from(players)
-      .where(
-        and(
-          gte(players.addedAt, cutoff),
-          lt(players.fetchedAt, startedAt),
-          isNull(players.vnLockedAt),
-          isNull(players.archivedAt),
-          or(
-            isNull(players.programId),
-            notInArray(players.programId, [BASE_PROGRAM_GOLD, BASE_PROGRAM_SILVER]),
-          ),
-        ),
-      );
-    const pending = selectRecentRefreshIds(
-      rows.map((row) => ({
-        id: row.id,
-        slug: row.slug,
-        addedAt: row.addedAt ?? undefined,
-        fetchedAt: row.fetchedAt,
-        programId: row.programId ?? undefined,
-      })),
-      startedAt,
-    );
-    console.log(
-      `recent refresh candidates=${rows.length} queued=${pending.length} limit=${RECENT_REFRESH_LIMIT}`,
-    );
-    if (pending.length === 0) {
-      return { succeeded: 0, failed: 0, idle: true };
-    }
-    const cleared = await clearOpenJobs("refresh");
-    console.log(`recent refresh clearedPending=${cleared}`);
-    for (const [index, entry] of pending.entries()) {
-      await catalog.enqueueRefresh(entry.id, entry.slug, startedAt + index);
-    }
-    return ingestQueuedPlayers(deadline, "recent refresh", afterSlice, "refresh");
-  });
-}
-
-/**
- * Page every RenderZ card by asset id and re-fetch stored cards whose OVR or
- * position moved. Cards left over when the budget runs out still differ, so
- * the next run picks them up.
- */
-async function refreshDriftedPlayers(
-  startedAt: number,
-  deadline: number,
-  afterSlice?: (since: number) => Promise<void>,
-): Promise<{
-  succeeded: number;
-  failed: number;
-  idle: boolean;
-  baseCards: BaseCardSearchEntry[];
-}> {
-  if (Date.now() >= deadline) {
-    return { succeeded: 0, failed: 0, idle: false, baseCards: [] };
-  }
-  const catalog = getPlayerCatalog();
-  const client = new RenderzClient();
-  const stored = await withDbRetry("drift stored", async () => {
-    const rows = await getPostgresDb()
-      .select({
-        id: players.id,
-        slug: players.slug,
-        rating: players.rating,
-        position: players.position,
-      })
-      .from(players)
-      .where(and(isNull(players.vnLockedAt), isNull(players.archivedAt)));
-    return new Map<string, StoredCardSummary>(
-      rows.map((row) => [
-        row.id,
-        { slug: row.slug, rating: row.rating, position: row.position ?? undefined },
-      ]),
-    );
-  });
-  const drifted: Array<{ id: string; slug: string }> = [];
-  const baseCards: BaseCardSearchEntry[] = [];
-  const seenBase = new Set<string>();
-  let afterId = 0;
-  let pages = 0;
-  while (Date.now() < deadline) {
-    const cards = await searchCardsAfter(afterId, client);
-    if (cards.length === 0) {
-      break;
-    }
-    pages += 1;
-    afterId = Number(cards.at(-1)!.id);
-    drifted.push(...selectDriftedCards(stored, cards));
-    for (const card of cards) {
-      if (isBaseGoldOrSilverArt(card) && !seenBase.has(card.id)) {
-        seenBase.add(card.id);
-        baseCards.push({ id: card.id, slug: card.slug });
-      }
-    }
-  }
-  console.log(
-    `drift pages=${pages} stored=${stored.size} drifted=${drifted.length} baseCards=${baseCards.length}`,
-  );
-  if (drifted.length === 0) {
-    return { succeeded: 0, failed: 0, idle: true, baseCards };
-  }
-  const result = await withDbRetry("drift refresh", async () => {
-    const cleared = await clearOpenJobs("refresh");
-    console.log(`drift refresh clearedPending=${cleared}`);
-    for (const [index, entry] of drifted.entries()) {
-      await catalog.enqueueRefresh(entry.id, entry.slug, startedAt + index);
-    }
-    return ingestQueuedPlayers(deadline, "drift refresh", afterSlice, "refresh");
-  });
-  return { ...result, baseCards };
 }
 
 function programLogoSlugsToUpload(
@@ -508,8 +190,6 @@ async function uploadMissingProgramLogos(
       if (await objectExists(client, bucket, key)) {
         continue;
       }
-      // Prefer committed files, then signed URLs from /programs/__data.json;
-      // the unsigned RenderZ host 404s for program logos.
       const committed = await readFile(
         path.join(process.cwd(), "public", key),
       ).catch(() => undefined);
@@ -536,9 +216,37 @@ async function uploadMissingProgramLogos(
   }
 }
 
+async function loadUploadCandidatesForPlayers(
+  playerIds: readonly string[],
+  replacePlayerArt: boolean,
+): Promise<CatalogUploadCandidate[]> {
+  if (playerIds.length === 0) {
+    return [];
+  }
+  const db = getPostgresDb();
+  const rows = await db
+    .select({
+      playerId: playerAssets.playerId,
+      kind: playerAssets.kind,
+      upstreamUrl: playerAssets.upstreamUrl,
+      fetchedAt: playerAssets.fetchedAt,
+    })
+    .from(playerAssets)
+    .where(inArray(playerAssets.playerId, [...playerIds]));
+
+  return rows.map((row) => ({
+    ...row,
+    required: true,
+    replace:
+      replacePlayerArt &&
+      (isPlayerCardImageKind(row.kind) || isPlayerLoopImageKind(row.kind)),
+  }));
+}
+
 async function loadUploadCandidates(
   startedAt: number,
   replacePlayerArt: boolean,
+  includeSharedIcons = true,
 ): Promise<CatalogUploadCandidate[]> {
   const db = getPostgresDb();
   const fresh = await db
@@ -552,19 +260,21 @@ async function loadUploadCandidates(
     .innerJoin(players, eq(players.id, playerAssets.playerId))
     .where(gte(players.fetchedAt, startedAt));
 
-  const icons = await db.execute<AssetRow>(sql`
-    SELECT DISTINCT ON (kind)
-      player_id AS "playerId",
-      kind,
-      upstream_url AS "upstreamUrl",
-      fetched_at AS "fetchedAt"
-    FROM player_assets
-    WHERE kind LIKE 'playstyle%'
-       OR kind LIKE 'trait%'
-       OR kind LIKE 'skill%'
-       OR kind IN ('untradeable', 'star-shard', 'rank-1', 'rank-2', 'rank-3', 'rank-4', 'rank-5', 'rank-6')
-    ORDER BY kind, fetched_at DESC
-  `);
+  const icons = includeSharedIcons
+    ? await db.execute<AssetRow>(sql`
+        SELECT DISTINCT ON (kind)
+          player_id AS "playerId",
+          kind,
+          upstream_url AS "upstreamUrl",
+          fetched_at AS "fetchedAt"
+        FROM player_assets
+        WHERE kind LIKE 'playstyle%'
+           OR kind LIKE 'trait%'
+           OR kind LIKE 'skill%'
+           OR kind IN ('untradeable', 'star-shard', 'rank-1', 'rank-2', 'rank-3', 'rank-4', 'rank-5', 'rank-6')
+        ORDER BY kind, fetched_at DESC
+      `)
+    : { rows: [] as AssetRow[] };
 
   return [
     ...fresh.map((row) => ({
@@ -584,12 +294,35 @@ async function loadUploadCandidates(
   ];
 }
 
+async function uploadPlayersAssets(
+  playerIds: readonly string[],
+  bucket: string,
+  replacePlayerArt = false,
+): Promise<{ uploaded: number; requiredFailed: number }> {
+  const candidates = await loadUploadCandidatesForPlayers(
+    playerIds,
+    replacePlayerArt,
+  );
+  const jobs = planCatalogUploads(candidates);
+  if (jobs.length === 0) {
+    return { uploaded: 0, requiredFailed: 0 };
+  }
+  console.log(`upload players=${playerIds.length} objects=${jobs.length}`);
+  const images = await uploadCatalogObjects(createS3Client(), bucket, jobs);
+  return { uploaded: images.uploaded, requiredFailed: images.requiredFailed };
+}
+
 async function uploadFetchedSince(
   since: number,
   bucket: string,
   replacePlayerArt = false,
+  includeSharedIcons = false,
 ): Promise<{ uploaded: number; requiredFailed: number }> {
-  const candidates = await loadUploadCandidates(since, replacePlayerArt);
+  const candidates = await loadUploadCandidates(
+    since,
+    replacePlayerArt,
+    includeSharedIcons,
+  );
   const jobs = planCatalogUploads(candidates);
   console.log(`upload candidates=${candidates.length} objects=${jobs.length}`);
   if (jobs.length === 0) {
@@ -597,6 +330,242 @@ async function uploadFetchedSince(
   }
   const images = await uploadCatalogObjects(createS3Client(), bucket, jobs);
   return { uploaded: images.uploaded, requiredFailed: images.requiredFailed };
+}
+
+async function syncLatestFromFcmhub(
+  fcmhub: FcmhubClient,
+  deadline: number,
+  headOnly: boolean,
+  manuallyEditedIds: ReadonlySet<string>,
+  skillTreeTemplates: SkillTreeTemplates,
+  uploadPlayerIds: (ids: readonly string[]) => Promise<void>,
+): Promise<{ inserted: number; updated: number; upsertedIds: string[] }> {
+  const db = getPostgresDb();
+  const catalog = getPlayerCatalog();
+  const maxPages = headOnly ? HEAD_LATEST_MAX_PAGES : FULL_LATEST_MAX_PAGES;
+  let inserted = 0;
+  let updated = 0;
+  const upsertedIds: string[] = [];
+  let consecutiveUnchangedPages = 0;
+
+  for (let page = 1; page <= maxPages; page += 1) {
+    if (Date.now() >= deadline) break;
+    const sliceStart = Date.now();
+    const parsed = await fcmhub.listLatestPlayersPage(page, sliceStart);
+    if (parsed.cards.length === 0) break;
+
+    const batch = await withDbRetry(`fcmhub latest page ${page}`, () =>
+      upsertFcmhubCardBatch(db, catalog, parsed.cards, {
+        manuallyEditedIds,
+        skillTreeTemplates,
+      }),
+    );
+    inserted += batch.inserted;
+    updated += batch.updated;
+    upsertedIds.push(...batch.upsertedIds);
+
+    console.log(
+      `fcmhub latest page=${page}/${parsed.totalPages} cards=${parsed.cards.length} inserted=${batch.inserted} updated=${batch.updated} unchanged=${batch.unchanged}`,
+    );
+
+    if (batch.insertedIds.length > 0) {
+      await uploadPlayerIds(batch.insertedIds);
+    }
+    if (batch.inserted + batch.updated > 0) {
+      consecutiveUnchangedPages = 0;
+    } else {
+      consecutiveUnchangedPages += 1;
+      if (headOnly && consecutiveUnchangedPages >= 2) {
+        break;
+      }
+    }
+  }
+
+  return { inserted, updated, upsertedIds };
+}
+
+async function syncProgramsFromFcmhub(
+  fcmhub: FcmhubClient,
+  tiles: readonly FcmhubProgramTile[],
+  deadline: number,
+  headOnly: boolean,
+  manuallyEditedIds: ReadonlySet<string>,
+  skillTreeTemplates: SkillTreeTemplates,
+  uploadPlayerIds: (ids: readonly string[]) => Promise<void>,
+  logoUrlsBySlug: Map<string, string>,
+): Promise<{ inserted: number; updated: number; upsertedIds: string[] }> {
+  const db = getPostgresDb();
+  const catalog = getPlayerCatalog();
+
+  // Build ordered program slug list: newest tiles first (plus VN-exclusive programs
+  // from programs.xml sitemap in full mode).
+  const targetSlugs: string[] = [];
+  const seenSlugs = new Set<string>();
+  const pushSlug = (slug: string) => {
+    const clean = slug.trim().toLowerCase();
+    if (!clean || seenSlugs.has(clean)) return;
+    const programId = fcmhubProgramSlugToId(clean);
+    if (!programId || isDeclinedSyncProgram(programId)) return;
+    seenSlugs.add(clean);
+    targetSlugs.push(clean);
+  };
+
+  // Prioritize newest non-cross-event programs before cross-event pools (icons/heros8/hofs).
+  const eventTiles = tiles.filter((t) => !isCrossEventProgram(t.programId));
+  const crossTiles = tiles.filter((t) => isCrossEventProgram(t.programId));
+
+  const selectedEventTiles = headOnly ? eventTiles.slice(0, 8) : eventTiles;
+  for (const tile of selectedEventTiles) {
+    pushSlug(tile.slug);
+  }
+  for (const tile of crossTiles) {
+    pushSlug(tile.slug);
+  }
+
+  if (!headOnly) {
+    try {
+      const sitemapSlugs = await fcmhub.listProgramSlugsFromSitemap();
+      for (const slug of sitemapSlugs) {
+        const pid = fcmhubProgramSlugToId(slug);
+        if (pid && isDeclinedSyncProgram(pid)) {
+          // programs.xml is ordered newest-first; keep checking in case VN-exclusive
+          // events sit mixed among recent seasons, skipping declined ones.
+          continue;
+        }
+        pushSlug(slug);
+      }
+    } catch (error) {
+      console.warn(`fcmhub programs sitemap warning: ${describeError(error)}`);
+    }
+  }
+
+  console.log(
+    `fcmhub programs selected=${targetSlugs.length} headOnly=${headOnly}`,
+  );
+
+  let inserted = 0;
+  let updated = 0;
+  const upsertedIds: string[] = [];
+
+  for (const slug of targetSlugs) {
+    if (Date.now() >= deadline) break;
+    const programId = fcmhubProgramSlugToId(slug);
+    const isCross = isCrossEventProgram(programId);
+    const maxPages = isCross
+      ? headOnly
+        ? CROSS_EVENT_HEAD_PAGES_CAP
+        : CROSS_EVENT_FULL_PAGES_CAP
+      : headOnly
+        ? HEAD_PROGRAM_PAGES_CAP
+        : FULL_PROGRAM_PAGES_CAP;
+
+    let progInserted = 0;
+    let progUpdated = 0;
+    let unchangedStreak = 0;
+
+    try {
+      let totalPages = 1;
+      for (let page = 1; page <= totalPages && page <= maxPages; page += 1) {
+        if (Date.now() >= deadline) break;
+        const sliceStart = Date.now();
+        const parsed = await fcmhub.listProgramCardsPage(slug, page, sliceStart);
+        totalPages = Math.max(totalPages, parsed.totalPages);
+
+        if (parsed.programDetail?.logoUrl) {
+          const logoSlug = programLogoSlug(parsed.programDetail.programId);
+          if (logoSlug && !logoUrlsBySlug.has(logoSlug)) {
+            logoUrlsBySlug.set(logoSlug, parsed.programDetail.logoUrl);
+          }
+        }
+
+        if (parsed.cards.length === 0) break;
+
+        const batch = await withDbRetry(`fcmhub program ${slug} p${page}`, () =>
+          upsertFcmhubCardBatch(db, catalog, parsed.cards, {
+            manuallyEditedIds,
+            skillTreeTemplates,
+          }),
+        );
+        progInserted += batch.inserted;
+        progUpdated += batch.updated;
+        upsertedIds.push(...batch.upsertedIds);
+
+        if (batch.insertedIds.length > 0) {
+          await uploadPlayerIds(batch.insertedIds);
+        }
+        if (batch.inserted + batch.updated > 0) {
+          unchangedStreak = 0;
+        } else {
+          unchangedStreak += 1;
+          // For huge cross-event pools (Icons 2,200+ cards), stop once we hit
+          // consecutive pages already synced.
+          if (isCross && unchangedStreak >= 2) {
+            break;
+          }
+        }
+      }
+      inserted += progInserted;
+      updated += progUpdated;
+      console.log(
+        `fcmhub program ${slug} (${programId}) pages<=${Math.min(totalPages, maxPages)} inserted=${progInserted} updated=${progUpdated}`,
+      );
+    } catch (error) {
+      console.warn(`fcmhub program ${slug} warning: ${describeError(error)}`);
+    }
+  }
+
+  return { inserted, updated, upsertedIds };
+}
+
+/**
+ * Fallback safety net: if any card referenced by live/upcoming drafts is still
+ * missing from `players` after FCMHub passes, fetch it via RenderZ.
+ */
+async function discoverMissingDraftPlayersViaRenderz(
+  startedAt: number,
+  deadline: number,
+  playerIds: readonly string[],
+  afterSlice: (since: number) => Promise<void>,
+): Promise<{ succeeded: number; failed: number }> {
+  if (playerIds.length === 0 || Date.now() >= deadline) {
+    return { succeeded: 0, failed: 0 };
+  }
+  const db = getPostgresDb();
+  const existingRows = await db
+    .select({ id: players.id })
+    .from(players)
+    .where(inArray(players.id, [...playerIds]));
+  const existing = new Set(existingRows.map((row) => row.id));
+  const missing = playerIds
+    .filter((id) => !existing.has(id))
+    .map((id) => ({ id, slug: "" }));
+  console.log(
+    `draft players referenced=${playerIds.length} missing=${missing.length}`,
+  );
+  if (missing.length === 0) {
+    return { succeeded: 0, failed: 0 };
+  }
+
+  const catalog = getPlayerCatalog();
+  const source = getRenderzSource();
+  await enqueueBaseCardDiscoveries(catalog, missing, startedAt);
+  let succeeded = 0;
+  let failed = 0;
+  const sliceStart = Date.now();
+  while (Date.now() < deadline) {
+    const batch = await runIngestBatch(catalog, source, {
+      limit: 1,
+      kind: "discovery",
+      onProgress: (message) => console.log(message),
+    });
+    if (batch.processed === 0) break;
+    succeeded += batch.succeeded;
+    failed += batch.failed;
+  }
+  if (succeeded > 0) {
+    await afterSlice(sliceStart);
+  }
+  return { succeeded, failed };
 }
 
 async function main() {
@@ -607,9 +576,12 @@ async function main() {
   const startedAt = Date.now();
   const deadline = syncDeadline(startedAt);
   const headOnly = process.env.CATALOG_SYNC_MODE === "head";
+  const skipRenderz = process.env.CATALOG_SYNC_SKIP_RENDERZ === "1";
+
   console.log(
-    `catalog sync start mode=${headOnly ? "head" : "full"} bucket=${bucket} budgetMs=${deadline - startedAt}`,
+    `catalog sync start source=fcmhub-primary mode=${headOnly ? "head" : "full"} bucket=${bucket} budgetMs=${deadline - startedAt}`,
   );
+
   const db = getPostgresDb();
   await ensurePlayerColorColumns(db);
   await ensurePlayerSearchIndex(db);
@@ -618,154 +590,190 @@ async function main() {
   const cleared = await clearOpenJobs("discovery");
   console.log(`clearedPendingDiscovery=${cleared}`);
 
-  try {
-    const codeSync = await syncRedeemCodesFromFcmhub({
-      force: true,
-      ignoreCooldown: true,
-    });
-    console.log(
-      `codes sync synced=${codeSync.synced} active=${codeSync.activeCount} expired=${codeSync.expiredCount} added=${codeSync.added} updated=${codeSync.updated}` +
-        (codeSync.error ? ` error=${codeSync.error}` : ""),
-    );
-  } catch (error) {
-    console.warn(`codes sync warning: ${describeError(error)}`);
-  }
-
   const uploadTotals = { uploaded: 0, requiredFailed: 0 };
-  const uploadSlice = (replacePlayerArt: boolean) => async (since: number) => {
-    const images = await uploadFetchedSince(since, bucket, replacePlayerArt);
+  const uploadSlice =
+    (replacePlayerArt: boolean, includeSharedIcons = false) =>
+    async (since: number) => {
+      const images = await uploadFetchedSince(
+        since,
+        bucket,
+        replacePlayerArt,
+        includeSharedIcons,
+      );
+      uploadTotals.uploaded += images.uploaded;
+      uploadTotals.requiredFailed += images.requiredFailed;
+    };
+  const uploadPlayerIds = async (ids: readonly string[]) => {
+    const images = await uploadPlayersAssets(ids, bucket, false);
     uploadTotals.uploaded += images.uploaded;
     uploadTotals.requiredFailed += images.requiredFailed;
   };
 
+  // 1. Draft pools from FCMHub VN.
+  let draftReferencedPlayerIds: string[] = [];
+  try {
+    const draftSync = await syncDraftsFromFcmhub({
+      force: true,
+      ignoreCooldown: true,
+    });
+    draftReferencedPlayerIds = draftSync.activeAndUpcomingPlayerIds;
+    console.log(
+      `drafts sync synced=${draftSync.synced} live=${draftSync.liveCount} upcoming=${draftSync.upcomingCount} ended=${draftSync.endedCount} added=${draftSync.added} updated=${draftSync.updated} removedUpcoming=${draftSync.removedUpcoming}` +
+        (draftSync.error ? ` error=${draftSync.error}` : ""),
+    );
+  } catch (error) {
+    console.warn(`drafts sync warning: ${describeError(error)}`);
+  }
+
   if (!headOnly) {
-    const healed = await uploadFetchedSince(startedAt - IMAGE_HEAL_MS, bucket);
+    const healed = await uploadFetchedSince(
+      startedAt - IMAGE_HEAL_MS,
+      bucket,
+      false,
+      true,
+    );
     uploadTotals.uploaded += healed.uploaded;
     uploadTotals.requiredFailed += healed.requiredFailed;
   }
 
-  const upstreamPrograms = await loadUpstreamPrograms(headOnly);
-  const upstreamProgramIds = upstreamPrograms.map((program) => program.id);
-  const upstreamLogoUrls = programLogoUrlsBySlug(upstreamPrograms);
+  // 2. Discover programs & logo URLs from FCMHub VN.
+  const fcmhub = new FcmhubClient();
+  const manuallyEditedIds = await loadManuallyEditedPlayerIds(db);
+  const skillTreeTemplates: SkillTreeTemplates = new Map();
+  console.log(`protected manual admin players=${manuallyEditedIds.size}`);
 
-  const head = await discoverSitemapHead(startedAt, deadline, uploadSlice(false));
-  const selected = head.idle
-    ? await discoverSelectedPrograms(
+  let fcmhubTiles: FcmhubProgramTile[] = [];
+  const logoUrlsBySlug = new Map<string, string>();
+  try {
+    fcmhubTiles = await fcmhub.listPrograms({ maxPages: headOnly ? 2 : 6 });
+    for (const tile of fcmhubTiles) {
+      const slug = programLogoSlug(tile.programId);
+      if (slug && tile.logoUrl && !logoUrlsBySlug.has(slug)) {
+        logoUrlsBySlug.set(slug, tile.logoUrl);
+      }
+    }
+    console.log(
+      `fcmhub programs discovered=${fcmhubTiles.length} logos=${logoUrlsBySlug.size}`,
+    );
+  } catch (error) {
+    console.error(`fcmhub programs discovery failed: ${describeError(error)}`);
+  }
+
+  // 3. Primary player sync: latest cards from FCMHub VN.
+  const latestResult = await syncLatestFromFcmhub(
+    fcmhub,
+    deadline,
+    headOnly,
+    manuallyEditedIds,
+    skillTreeTemplates,
+    uploadPlayerIds,
+  );
+
+  // 4. Primary program sync: newest/active & VN-exclusive events from FCMHub VN.
+  const programsResult = await syncProgramsFromFcmhub(
+    fcmhub,
+    fcmhubTiles,
+    deadline,
+    headOnly,
+    manuallyEditedIds,
+    skillTreeTemplates,
+    uploadPlayerIds,
+    logoUrlsBySlug,
+  );
+
+  // Upload missing program logos (using FCMHub PNG logos + committed files).
+  const logoProgramIds = [
+    ...new Set([
+      ...fcmhubTiles.map((t) => t.programId),
+      ...(await readStoredDraftConfigs()).map((d) => d.programId),
+    ]),
+  ];
+  await uploadMissingProgramLogos(
+    logoProgramIds,
+    logoUrlsBySlug,
+    bucket,
+    !headOnly,
+  );
+
+  // 5. Fallback check for any missing draft-referenced players.
+  let draftFallback = { succeeded: 0, failed: 0 };
+  if (!skipRenderz) {
+    try {
+      draftFallback = await discoverMissingDraftPlayersViaRenderz(
         startedAt,
         deadline,
-        upstreamProgramIds,
+        draftReferencedPlayerIds,
         uploadSlice(false),
-        headOnly,
-      )
-    : { succeeded: 0, failed: 0, idle: false };
-  if (head.idle) {
-    const logoProgramIds = headOnly
-      ? upstreamProgramIds
-      : programIdsToSync(await storedProgramIds(), upstreamProgramIds);
-    await uploadMissingProgramLogos(
-      logoProgramIds,
-      upstreamLogoUrls,
-      bucket,
-      !headOnly,
-    );
+      );
+    } catch (error) {
+      console.warn(`draft player fallback warning: ${describeError(error)}`);
+    }
   }
-  const fullReady = head.idle && selected.idle && !headOnly;
-  const refreshed = fullReady
-    ? await refreshRecentPlayers(startedAt, deadline, uploadSlice(true))
-    : { succeeded: 0, failed: 0, idle: false };
-  const drift =
-    fullReady && refreshed.idle
-      ? await refreshDriftedPlayers(startedAt, deadline, uploadSlice(true))
-      : { succeeded: 0, failed: 0, idle: false, baseCards: [] };
-  const baseCards =
-    fullReady && refreshed.idle && drift.idle
-      ? await discoverBaseCards(
+
+  // 6. Lightweight secondary RenderZ pass: LOOP animations & missing Skill Trees ONLY.
+  const upsertedPriorityIds = [
+    ...new Set([...latestResult.upsertedIds, ...programsResult.upsertedIds]),
+  ];
+  let renderzSecondary = {
+    checked: 0,
+    enriched: 0,
+    loopsAdded: 0,
+    skillsAdded: 0,
+    skipped404: 0,
+    failed: 0,
+  };
+  if (!skipRenderz && Date.now() < deadline) {
+    try {
+      renderzSecondary = await enrichRecentCardsLoopAndSkillsFromRenderz(
+        db,
+        getRenderzSource(),
+        {
           startedAt,
           deadline,
-          drift.baseCards,
-          uploadSlice(false),
-        )
-      : { succeeded: 0, failed: 0, idle: false };
+          limit: headOnly
+            ? HEAD_RENDERZ_ENRICH_LIMIT
+            : FULL_RENDERZ_ENRICH_LIMIT,
+          priorityIds: upsertedPriorityIds,
+          onProgress: (message) => console.log(message),
+          afterSlice: uploadSlice(false),
+        },
+      );
+      console.log(
+        `renderz secondary done checked=${renderzSecondary.checked} enriched=${renderzSecondary.enriched} loops=${renderzSecondary.loopsAdded} skills=${renderzSecondary.skillsAdded} skipped404=${renderzSecondary.skipped404} failed=${renderzSecondary.failed}`,
+      );
+    } catch (error) {
+      console.warn(`renderz secondary warning (non-fatal): ${describeError(error)}`);
+    }
+  }
 
-  const playersAdded =
-    head.succeeded + refreshed.succeeded + drift.succeeded + selected.succeeded + baseCards.succeeded;
-  const playerFailures =
-    head.failed + refreshed.failed + drift.failed + selected.failed + baseCards.failed;
-
-  // Link any newly discovered Icon / Hero / Classic cards to their event program
-  // (e.g. if an Icon arrived before the first regular card of a brand-new event).
+  // 7. Reconcile cross-event Icon/Hero/Classic event_program_id and draft program_id.
   try {
     const linkedEvents = await backfillMissingEventProgramIds(db);
     if (linkedEvents > 0) {
       console.log(`linked event_program_id for ${linkedEvents} cross-event cards`);
     }
+    const reconciledDrafts = await reconcileStoredDraftProgramIds();
+    if (reconciledDrafts > 0) {
+      console.log(`reconciled program_id for ${reconciledDrafts} stored drafts`);
+      const storedDrafts = await readStoredDraftConfigs();
+      await uploadMissingProgramLogos(
+        storedDrafts.map((d) => d.programId),
+        logoUrlsBySlug,
+        bucket,
+        false,
+      );
+    }
   } catch (error) {
     console.warn(`event_program_id backfill warning: ${describeError(error)}`);
   }
 
-  // Record audit log entries if any newly discovered cards automatically
-  // received a per-program VN OVR offset during this sync run.
-  try {
-    const autoAdjusted = await db.execute<{
-      prog: string;
-      ovr_offset: number;
-      n: number;
-      sample: Array<{ id: string; name: string; from: number; to: number }>;
-    }>(sql`
-      SELECT
-        coalesce(event_program_id, program_id, 'UNKNOWN') AS prog,
-        (rating - vn_base_rating)::int AS ovr_offset,
-        count(*)::int AS n,
-        (
-          SELECT coalesce(jsonb_agg(item), '[]'::jsonb)
-          FROM (
-            SELECT id, name, vn_base_rating AS "from", rating AS "to"
-            FROM players p2
-            WHERE p2.discovered_at >= ${startedAt}
-              AND p2.vn_locked_at >= ${startedAt}
-              AND p2.vn_base_rating IS NOT NULL
-              AND coalesce(p2.event_program_id, p2.program_id, 'UNKNOWN') = coalesce(p.event_program_id, p.program_id, 'UNKNOWN')
-              AND (p2.rating - p2.vn_base_rating) = (p.rating - p.vn_base_rating)
-            ORDER BY p2.rating DESC, p2.name ASC
-            LIMIT 6
-          ) item
-        ) AS sample
-      FROM players p
-      WHERE p.discovered_at >= ${startedAt}
-        AND p.vn_locked_at >= ${startedAt}
-        AND p.vn_base_rating IS NOT NULL
-        AND p.rating <> p.vn_base_rating
-      GROUP BY 1, 2
-      ORDER BY n DESC
-    `);
-    for (const row of autoAdjusted.rows) {
-      const offsetLabel =
-        row.ovr_offset > 0 ? `+${row.ovr_offset}` : String(row.ovr_offset);
-      await recordVnAuditLog(db, {
-        action: "sync_auto_offset",
-        source: "sync",
-        summary: `Sync tự động áp ${offsetLabel} OVR cho ${row.n} thẻ mới (${row.prog})`,
-        programIds: [row.prog],
-        ovrOffset: Number(row.ovr_offset),
-        affectedCount: Number(row.n),
-        details: {
-          mode: headOnly ? "head" : "full",
-          sample: row.sample ?? [],
-        },
-        createdAt: Date.now(),
-      });
-      console.log(
-        `vn auto-offset summary prog=${row.prog} offset=${offsetLabel} count=${row.n}`,
-      );
-    }
-  } catch (error) {
-    console.warn(`vn auto-offset audit log warning: ${describeError(error)}`);
-  }
-
+  const totalInserted =
+    latestResult.inserted + programsResult.inserted + draftFallback.succeeded;
+  const totalUpdated = latestResult.updated + programsResult.updated;
   console.log(
-    `catalog sync done players=${playersAdded} playerFailures=${playerFailures} uploaded=${uploadTotals.uploaded} imageFailures=${uploadTotals.requiredFailed}`,
+    `catalog sync done inserted=${totalInserted} updated=${totalUpdated} loopsAdded=${renderzSecondary.loopsAdded} skillsAdded=${renderzSecondary.skillsAdded} uploaded=${uploadTotals.uploaded} imageFailures=${uploadTotals.requiredFailed}`,
   );
-  if ((playerFailures > 0 && playersAdded === 0) || uploadTotals.requiredFailed > 0) {
+  if (uploadTotals.requiredFailed > 0) {
     process.exitCode = 1;
   }
 }

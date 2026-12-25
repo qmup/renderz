@@ -2,15 +2,10 @@ import { inflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { baseCardTier } from '@/lib/catalog/base-cards';
 import {
-  baseCardSearchBody,
   cardArtFromSearchPayload,
   cardsAfterSearchBody,
   encodeRenderzSearchQuery,
-  entriesFromSearchPayload,
-  listBaseCardEntries,
-  sourceSearchAfterBody,
 } from '@/lib/providers/renderz/base-card-search';
-import type { RenderzClient } from '@/lib/providers/renderz/client';
 
 describe('baseCardTier', () => {
   it('recognizes the gold and silver subtitles and frames', () => {
@@ -50,28 +45,13 @@ describe('baseCardTier', () => {
   });
 });
 
-describe('base card search', () => {
+describe('renderz card search', () => {
   it('encodes the query the way RenderZ expects', () => {
-    const body = baseCardSearchBody(0, 100);
+    const body = cardsAfterSearchBody(0, 100);
     const encoded = encodeRenderzSearchQuery(body);
     const inflated = inflateRawSync(Buffer.from(encoded, 'base64url')).toString('utf8');
     expect(JSON.parse(inflated)).toEqual(body);
     expect(encoded).not.toMatch(/[=+/]/);
-  });
-
-  it('keeps ids and slugs and drops image payloads', () => {
-    const entries = entriesFromSearchPayload({
-      players: [
-        {
-          assetId: 19225645,
-          cardName: 'De Arrascaeta',
-          bindingXml: 'PlayerCardUI_S11_Gold_Base',
-          images: { playerCardImage: 'https://example.invalid/secret' },
-        },
-      ],
-    });
-    expect(entries).toEqual([{ id: '19225645', slug: 'de-arrascaeta' }]);
-    expect(JSON.stringify(entries)).not.toContain('http');
   });
 
   it('reads colors and unsigned art names for every card', () => {
@@ -124,66 +104,6 @@ describe('base card search', () => {
   it('pages the whole catalog by asset id', () => {
     expect(cardsAfterSearchBody(24000100).query.bool.must).toEqual([
       { range: { assetId: { gt: 24000100 } } },
-    ]);
-  });
-
-  it('pages program sources by assetId and filters base gold/silver from searchCardsAfter', async () => {
-    const sourceBody = sourceSearchAfterBody('PROGRAM_RV27', 24055200);
-    expect(sourceBody.from).toBe(0);
-    expect(sourceBody.query.bool.must).toContainEqual({
-      range: { assetId: { gt: 24055200 } },
-    });
-
-    const seenQueries: Array<{ from: number; gt: number }> = [];
-    const client = {
-      getSearchJson: async (encoded: string) => {
-        const query = JSON.parse(
-          inflateRawSync(Buffer.from(encoded, 'base64url')).toString('utf8'),
-        );
-        const gt = query.query.bool.must[0].range.assetId.gt as number;
-        seenQueries.push({ from: query.from, gt });
-        if (gt === 0) {
-          return {
-            players: [
-              {
-                assetId: 19000001,
-                cardName: 'Gold Guy',
-                images: {
-                  playerCardBackground:
-                    'https://images-v2.renderz.app/bg_23_backgrounds_26_S11_GOLD_BASE_STATIC?verify=1',
-                },
-              },
-              {
-                assetId: 19000002,
-                cardName: 'Bronze Guy',
-                images: {
-                  playerCardBackground:
-                    'https://images-v2.renderz.app/bg_23_backgrounds_26_S11_BRONZE_BASE_STATIC?verify=1',
-                },
-              },
-              {
-                assetId: 19000003,
-                cardName: 'Silver Guy',
-                images: {
-                  playerCardBackground:
-                    'https://images-v2.renderz.app/bg_23_backgrounds_26_S11_SLIVER_BASE_STATIC?verify=1',
-                },
-              },
-            ],
-          };
-        }
-        return { players: [] };
-      },
-    } as unknown as RenderzClient;
-
-    const entries = await listBaseCardEntries(client);
-    expect(entries).toEqual([
-      { id: '19000001', slug: 'gold-guy' },
-      { id: '19000003', slug: 'silver-guy' },
-    ]);
-    expect(seenQueries).toEqual([
-      { from: 0, gt: 0 },
-      { from: 0, gt: 19000003 },
     ]);
   });
 });

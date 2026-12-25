@@ -51,7 +51,7 @@ export class UpstreamHttpError extends AppError {
     super(
       "UPSTREAM_HTTP",
       message ?? `Upstream HTTP ${upstreamStatus}`,
-      upstreamStatus >= 500 ? 502 : 502,
+      502,
     );
     this.name = "UpstreamHttpError";
     this.upstreamStatus = upstreamStatus;

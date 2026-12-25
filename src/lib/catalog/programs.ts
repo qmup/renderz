@@ -33,7 +33,7 @@ export const RENDERZ_PROGRAM_CATALOG: ProgramCatalogEntry[] = [
   { label: "Street Stars", aliases: ["STREETSTARS27"], logo: "STREETSTARS27", names: ["Street Stars"] },
   { label: "POTM 27 LALIGA", aliases: ["POTM27_LALIGA"], logo: "POTM27_LALIGA" },
   { label: "Scream Team", aliases: ["SCREAMTEAM27"], logo: "SCREAMTEAM27", names: ["Scream Team"] },
-  { label: "Ballon d'Or", aliases: ["BD27"], logo: "BD27", names: ["Ballon d'Or"] },
+  { label: "Ballon d'Or", aliases: ["BD27", "BDR27"], logo: "BD27", names: ["Ballon d'Or", "Ballon d’Or"] },
   { label: "Team of the Week", aliases: ["TOTW27"], logo: "TOTW27" },
   { label: "Unbreakable", aliases: ["UB27"], logo: "UB27", names: ["Unbreakable"] },
   { label: "Classics", aliases: ["HOFS"], logo: "HOFS" },
@@ -54,7 +54,9 @@ export const RENDERZ_PROGRAM_CATALOG: ProgramCatalogEntry[] = [
   { label: "TOTS 26", aliases: ["TOTS26", "TOTS"], logo: "TOTS26", names: ["TOTS 26"] },
   { label: "Songkran", aliases: ["SONGKRAN26", "SONGKRAN"], logo: "SONGKRAN26", names: ["Songkran"] },
   { label: "Top Duos", aliases: ["TOPDUOS26", "TOPDUOS", "TOP_DUOS"], logo: "TOPDUOS26", names: ["Top Duos"] },
+  { label: "Vietnam Journey", aliases: ["VJ26"], logo: "VJ26", names: ["Vietnam Journey"] },
   { label: "Capped Legends", aliases: ["CAPPED_LEGENDS_26", "CAPPEDLEGENDS26", "CAPPEDLEGENDS"], logo: "CAPPED_LEGENDS_26", names: ["Capped Legends"] },
+  { label: "LNY VN 26", aliases: ["LNYV26"], logo: "LNYV26", names: ["Lunar New Year 2026"] },
   { label: "LNY 26", aliases: ["LNY26", "LNY"], logo: "LNY26", names: ["Lunar New Year 26"] },
   { label: "Future Stars", aliases: ["FS26", "FUTURESTARS", "FUTURE_STARS"], logo: "FS26", names: ["Future Stars"] },
   { label: "Ramadan", aliases: ["RA26", "RAMADAN"], logo: "RA26", names: ["Ramadan"], since: "2025-09-01" },
@@ -64,6 +66,7 @@ export const RENDERZ_PROGRAM_CATALOG: ProgramCatalogEntry[] = [
   { label: "TOTY 26", aliases: ["TOTY26", "TOTY"], logo: "TOTY26", names: ["Team of The Year 26"] },
   { label: "Holiday Player", aliases: ["WINTERHOLIDAY26", "HOLIDAY", "HOLIDAYPLAYER"], logo: "WINTERHOLIDAY26" },
   { label: "Festive Fixtures", aliases: ["EPL26_FF", "FESTIVEFIXTURES", "FESTIVE"], logo: "EPL26_FF", names: ["Festive Fixtures"] },
+  { label: "All-Star 26", aliases: ["V_ALLSTAR", "VALLSTAR"], logo: "V_ALLSTAR", names: ["All-Star 26"] },
   { label: "Record Breakers", aliases: ["RB26", "RECORDBREAKERS", "RECORD_BREAKERS"], logo: "RB26", names: ["Record Breakers"] },
   { label: "Glorious Eras", aliases: ["GE26"], logo: "GE26", names: ["Glorious Eras"] },
   { label: "UCL 26", aliases: ["UCL26"], logo: "UCL26", names: ["UEFA Dreamchasers"] },
@@ -202,10 +205,6 @@ export function programEventOrder(programId: string): number {
   return lookup(programId)?.order ?? -1;
 }
 
-export function isCatalogProgram(programId: string): boolean {
-  return lookup(programId) !== undefined;
-}
-
 /** RenderZ `programlogos_23` slug when this event has a logo (catalog or new id). */
 export function programLogoSlug(programId: string): string | undefined {
   const hit = lookup(programId);
@@ -214,14 +213,6 @@ export function programLogoSlug(programId: string): string | undefined {
   }
   const slug = programId.replace(/^PROGRAM_/i, "").trim();
   return LOGO_SLUG.test(slug) ? slug : undefined;
-}
-
-/** Logo file slug for an event that is not already in the hardcoded catalog. */
-export function unknownProgramLogoSlug(programId: string): string | undefined {
-  if (isCatalogProgram(programId)) {
-    return undefined;
-  }
-  return programLogoSlug(programId);
 }
 
 /** Distinct catalog logo slugs, including events whose PNG is not in public yet. */

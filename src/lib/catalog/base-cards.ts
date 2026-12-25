@@ -4,19 +4,12 @@ import type { PlayerCatalog } from '@/lib/catalog/repository';
 export const BASE_PROGRAM_GOLD = 'FC_BASE_GOLD';
 export const BASE_PROGRAM_SILVER = 'FC_BASE_SILVER';
 
-export const BASE_LABEL_GOLD = 'FC Base Gold Player';
-export const BASE_LABEL_SILVER = 'FC Base Silver Player';
+const BASE_LABEL_GOLD = 'FC Base Gold Player';
+const BASE_LABEL_SILVER = 'FC Base Silver Player';
 
-/**
- * How many missing base cards one catalog sync fetches.
- * RenderZ has about 6,200 gold and silver cards. The daily job also uploads
- * their art, so each run takes a slice and the next run continues.
- */
-export const BASE_CARD_SYNC_LIMIT = 1500;
+type BaseCardTier = 'gold' | 'silver';
 
-export type BaseCardTier = 'gold' | 'silver';
-
-export function isBaseCardProgram(programId: string | undefined): boolean {
+function isBaseCardProgram(programId: string | undefined): boolean {
   if (!programId) {
     return false;
   }

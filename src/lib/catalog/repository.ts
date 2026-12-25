@@ -54,6 +54,15 @@ export type UpsertPlayerOptions = {
   vnLockedAt?: number | null;
   /** Optional `archived_at` value applied atomically with the upsert. */
   archivedAt?: number | null;
+  /**
+   * True when the player payload already carries authoritative FC Mobile VN
+   * OVR & stats (e.g. synced from vn.fcmhub.com). Skips per-program Global->VN
+   * OVR offset rules and preserves existing skills, relatedCardIds, addedAt,
+   * and LOOP/skill assets stored in Postgres.
+   */
+  nativeVnSource?: boolean;
+  /** Explicit event program id for cross-event Icon/Hero/Classic cards. */
+  eventProgramId?: string;
 };
 
 export interface PlayerCatalog {
@@ -78,7 +87,6 @@ export interface PlayerCatalog {
     now?: number,
   ): Promise<void>;
   getAsset(playerId: string, kind: PlayerImageKind): Promise<PlayerAssetRow | null>;
-  listLoopAssets(): Promise<PlayerAssetRow[]>;
   findSharedIconAsset(kind: PlayerImageKind): Promise<PlayerAssetRow | null>;
   enqueueDiscovery(playerId: string, slug?: string, now?: number): Promise<IngestJob>;
   enqueueRefresh(playerId: string, slug?: string, now?: number): Promise<IngestJob>;
@@ -101,11 +109,6 @@ export interface PlayerCatalog {
     nextAttemptAt: number,
     now?: number,
   ): Promise<void>;
-  skipOpenDiscoveryJobs(
-    reason: string,
-    createdAtOnOrBefore: number,
-    now?: number,
-  ): Promise<number>;
   skipDiscoveryJobsByPlayerIds(
     entries: Array<{ id: string; slug?: string }>,
     reason: string,
@@ -114,5 +117,4 @@ export interface PlayerCatalog {
   /** Drop skipped rows so a later discovery enqueue can fetch these ids again. */
   clearSkipped(playerIds: readonly string[]): Promise<number>;
   listStalePlayerIds(criteria: StalePlayerCriteria): Promise<PlayerId[]>;
-  countOpenIngestJobs(kind?: IngestJobKind): Promise<number>;
 }

@@ -42,7 +42,6 @@ async function main() {
   while (true) {
     const result = await runIngestBatch(catalog, source, {
       limit: batchLimit,
-      consecutiveOldStop: 0,
       onProgress: (message) => console.log(message),
     });
     totals.processed += result.processed;

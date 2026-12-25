@@ -18,17 +18,7 @@ export function playersDataUrl(): string {
   return `${RENDERZ_ORIGIN}/players/__data.json`;
 }
 
-export function programsUrl(page = 1): string {
-  return page > 1 ? `${RENDERZ_ORIGIN}/programs?page=${page}` : `${RENDERZ_ORIGIN}/programs`;
-}
-
-export function programsDataUrl(page = 1): string {
-  return page > 1
-    ? `${RENDERZ_ORIGIN}/programs/__data.json?page=${page}`
-    : `${RENDERZ_ORIGIN}/programs/__data.json`;
-}
-
-export function playerPath(id: string, slug?: string): string {
+function playerPath(id: string, slug?: string): string {
   return slug ? `/player/${id}-${slug}` : `/player/${id}`;
 }
 
@@ -42,10 +32,6 @@ export function playerDataUrl(id: string, slug?: string): string {
 
 export function sitemapIndexUrl(): string {
   return `${RENDERZ_ORIGIN}/sitemap.xml`;
-}
-
-export function sitemapPlayersUrl(index: 1 | 2): string {
-  return `${RENDERZ_ORIGIN}/sitemap-players-${index}.xml`;
 }
 
 export function parsePlayerHref(

@@ -1,8 +1,8 @@
 import { ImageProxyRejectedError } from "@/lib/http/errors";
 import {
-  IMAGE_FETCH_HEADERS,
   IMAGE_FETCH_TIMEOUT_MS,
   MAX_IMAGE_BYTES,
+  imageFetchHeadersForHost,
   isAllowedImageContentType,
   parseAllowedImageUrl,
   resolvePublicAddresses,
@@ -11,7 +11,6 @@ import {
 } from "@/lib/providers/renderz/image-policy";
 
 export type ImageFetchImpl = (url: string, init: RequestInit) => Promise<Response>;
-export type LookupFn = LookupAllFn;
 
 async function readLimited(response: Response, maxBytes: number): Promise<Uint8Array> {
   const declared = Number(response.headers.get("content-length") ?? "0");
@@ -74,7 +73,7 @@ export async function fetchAllowlistedImage(
         method: "GET",
         redirect: "manual",
         signal: controller.signal,
-        headers: { ...IMAGE_FETCH_HEADERS },
+        headers: imageFetchHeadersForHost(parsed.hostname),
       });
     } catch (error) {
       if (controller.signal.aborted) {

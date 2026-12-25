@@ -1,7 +1,6 @@
 "use client";
 
 import { Heart } from "lucide-react";
-import Link from "next/link";
 import {
   createContext,
   useContext,
@@ -286,7 +285,7 @@ export function PlayerFollowButton({ playerId }: { playerId: string }) {
       type="button"
       variant={followed ? "secondary" : "default"}
       aria-pressed={followed}
-      className="fixed right-4 bottom-4 z-30 shadow-md"
+      className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 shadow-md md:bottom-4"
       onClick={() => toggleFollowedPlayer(playerId)}
     >
       <Heart
@@ -295,23 +294,5 @@ export function PlayerFollowButton({ playerId }: { playerId: string }) {
       />
       {followed ? m.following : m.follow}
     </Button>
-  );
-}
-
-export function FollowNavLink() {
-  const ids = useFollowedPlayerIds();
-  const { m } = usePreferences();
-  return (
-    <Link
-      href="/players/following"
-      className="text-foreground hover:text-foreground/80 inline-flex items-center gap-1.5 text-sm font-medium"
-    >
-      {m.followingNav}
-      {ids.length > 0 ? (
-        <span className="bg-muted text-muted-foreground rounded-full px-1.5 text-xs tabular-nums">
-          {ids.length}
-        </span>
-      ) : null}
-    </Link>
   );
 }

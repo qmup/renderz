@@ -44,7 +44,3 @@ export function playerArtPublicSrc(id: string, kind: PlayerImageKind): string {
 export function playerImageApiSrc(id: string, kind: PlayerImageKind): string {
   return `/api/images/player/${encodeURIComponent(id)}/${encodeURIComponent(kind)}`;
 }
-
-export function playerImageSrc(id: string, kind: PlayerImageKind): string {
-  return playerArtPublicSrc(id, kind);
-}

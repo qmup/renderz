@@ -5,7 +5,6 @@ import {
   waitForCatalogUpdate,
 } from "@/lib/catalog/update";
 import { isLocalhostRequest } from "@/lib/http/localhost";
-import { getRenderzSource } from "@/lib/providers/renderz/renderz-source";
 import { after } from "next/server";
 
 export const runtime = "nodejs";
@@ -29,7 +28,7 @@ export async function POST(request: Request) {
   if (!isLocalhostRequest(request)) {
     return forbidden();
   }
-  const started = startCatalogUpdate(getPlayerCatalog(), getRenderzSource());
+  const started = startCatalogUpdate(getPlayerCatalog());
   if (!started) {
     return Response.json(getCatalogUpdateStatus(), { status: 409 });
   }

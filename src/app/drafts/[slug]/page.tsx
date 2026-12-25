@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { DraftWorkspace } from "@/components/draft/draft-workspace";
-import { findDraftConfig, loadHydratedDraft } from "@/lib/draft/catalog";
+import { loadDraftConfig, loadHydratedDraft } from "@/lib/draft/catalog";
 import { messages } from "@/lib/i18n/messages";
 import { getLocale } from "@/lib/i18n/server";
 
@@ -12,7 +12,7 @@ export async function generateMetadata({
 }: PageProps<"/drafts/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const locale = await getLocale();
-  const config = findDraftConfig(slug);
+  const config = await loadDraftConfig(slug);
   const copy = messages[locale];
   if (!config) {
     return { title: copy.draftsTitle };

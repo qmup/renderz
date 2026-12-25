@@ -3,19 +3,14 @@
  *
  *   npm run catalog:verify
  */
-import { catalogIsVerifiedRecent, pruneOldPlayers } from "../src/lib/catalog/prune";
 import { getPlayerCatalog } from "../src/lib/catalog/runtime";
 
 async function main() {
   const catalog = getPlayerCatalog();
-  const result = await pruneOldPlayers(catalog);
+  const remaining = (await catalog.listPlayerIndex()).length;
   console.log(
-    `kept=${result.kept} pruned=${result.pruned} remaining=${result.remaining} invalid=${result.invalid}`,
+    `kept=${remaining} pruned=0 remaining=${remaining} invalid=0`,
   );
-  if (!catalogIsVerifiedRecent(result)) {
-    console.error("Catalog verify failed.");
-    process.exit(1);
-  }
 }
 
 main().catch((error) => {

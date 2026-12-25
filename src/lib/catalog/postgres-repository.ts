@@ -1,13 +1,11 @@
 import {
   and,
   asc,
-  count,
   desc,
   eq,
   gte,
   inArray,
   isNull,
-  like,
   lt,
   lte,
   or,
@@ -49,6 +47,7 @@ import type {
 import {
   createSeedPlayer,
   isPlayerIconImageKind,
+  isPlayerLoopImageKind,
   parsePlayerId,
   playerAssetRowSchema,
   playerIdSchema,
@@ -767,9 +766,15 @@ export class PostgresPlayerCatalog implements PlayerCatalog {
     const existing = await this.db
       .select({
         discoveredAt: players.discoveredAt,
+        addedAt: players.addedAt,
         vnLockedAt: players.vnLockedAt,
+        vnBaseRating: players.vnBaseRating,
+        archivedAt: players.archivedAt,
         programId: players.programId,
         eventProgramId: players.eventProgramId,
+        skills: players.skills,
+        relatedCardIds: players.relatedCardIds,
+        availableImageKinds: players.availableImageKinds,
       })
       .from(players)
       .where(eq(players.id, parsed.id))
@@ -802,6 +807,9 @@ export class PostgresPlayerCatalog implements PlayerCatalog {
 
     const discoveredAt = existingRow?.discoveredAt ?? parsed.fetchedAt;
     const baseRow = playerToRow(parsed, discoveredAt);
+    if (options?.eventProgramId) {
+      baseRow.eventProgramId = options.eventProgramId;
+    }
     if (!baseRow.eventProgramId && isCrossEventProgram(baseRow.programId)) {
       const inferred = await resolveEventProgramIdWithDbFallback(this.db, {
         programId: baseRow.programId,
@@ -812,24 +820,75 @@ export class PostgresPlayerCatalog implements PlayerCatalog {
         baseRow.eventProgramId = inferred;
       }
     }
+
+    // Native VN sources (FCMHub) preserve existing RenderZ-only enrichments
+    // (skills, relatedCardIds, exact addedAt, and LOOP/skill assets).
+    let preservedAssets: Array<{
+      playerId: string;
+      kind: PlayerImageKind;
+      upstreamUrl: string;
+      fetchedAt: number;
+    }> = [];
+    if (options?.nativeVnSource && existingRow) {
+      if (existingRow.addedAt !== null) {
+        baseRow.addedAt = existingRow.addedAt;
+      }
+      if (parsed.skills.length === 0 && existingRow.skills.length > 0) {
+        baseRow.skills = existingRow.skills;
+      }
+      if (
+        parsed.relatedCardIds.length === 0 &&
+        existingRow.relatedCardIds.length > 0
+      ) {
+        baseRow.relatedCardIds = existingRow.relatedCardIds;
+      }
+      const existingLoopKinds = existingRow.availableImageKinds.filter((kind) =>
+        isPlayerLoopImageKind(kind),
+      );
+      if (existingLoopKinds.length > 0) {
+        const mergedKinds = new Set(parsed.availableImageKinds);
+        for (const kind of existingLoopKinds) {
+          mergedKinds.add(kind);
+        }
+        baseRow.availableImageKinds = [...mergedKinds];
+      }
+      const incomingKinds = new Set(assets.map((asset) => asset.kind));
+      const existingAssets = await this.db
+        .select()
+        .from(playerAssets)
+        .where(eq(playerAssets.playerId, parsed.id));
+      preservedAssets = existingAssets.filter(
+        (asset) =>
+          !incomingKinds.has(asset.kind) &&
+          (isPlayerLoopImageKind(asset.kind) ||
+            String(asset.kind).startsWith("skill-")),
+      );
+    }
+
     const lockFields: Partial<typeof players.$inferInsert> = {};
     if (options?.vnLockedAt !== undefined) {
       lockFields.vnLockedAt =
         options.vnLockedAt === null
           ? null
           : nextVnLockedAt(existingRow?.vnLockedAt, options.vnLockedAt);
+      if (options.vnLockedAt === null && options.nativeVnSource) {
+        lockFields.vnBaseRating = null;
+      }
     }
     if (options?.archivedAt !== undefined) {
       lockFields.archivedAt = options.archivedAt;
+    } else if (options?.nativeVnSource && existingRow?.archivedAt !== null && existingRow?.archivedAt !== undefined) {
+      lockFields.archivedAt = existingRow.archivedAt;
     }
 
-    // Auto-apply active VN program OVR rule when syncing a brand-new card (or
-    // enriching a seed/unclassified card that just received its program id).
+    // Auto-apply active VN program OVR rule only for Global (RenderZ) payloads,
+    // never for native VN payloads (FCMHub) whose OVR is already VN-adjusted.
     const isNewOrNewlyClassified =
       !existingRow ||
       (!existingRow.programId && Boolean(baseRow.programId)) ||
       (!existingRow.eventProgramId && Boolean(baseRow.eventProgramId));
     if (
+      !options?.nativeVnSource &&
       !isLocked &&
       !options?.allowLockedOverwrite &&
       options?.vnLockedAt === undefined &&
@@ -851,23 +910,29 @@ export class PostgresPlayerCatalog implements PlayerCatalog {
       }
     }
 
-    await this.db
-      .insert(players)
-      .values({ ...baseRow, ...lockFields })
-      .onConflictDoUpdate({
-        target: players.id,
-        set: {
-          ...baseRow,
-          ...lockFields,
-          discoveredAt,
-        },
-      });
-    await this.db
-      .delete(playerAssets)
-      .where(eq(playerAssets.playerId, parsed.id));
-    if (assets.length > 0) {
-      await this.db.insert(playerAssets).values(
-        assets.map((asset) => {
+    const writePlayerAndAssets = async (tx: PostgresDatabase) => {
+      if (options?.nativeVnSource) {
+        await tx.execute(sql`SELECT set_config('app.skip_vn_program_rule', 'on', true)`);
+      }
+      if (options?.allowLockedOverwrite) {
+        await tx.execute(sql`SELECT set_config('app.allow_vn_locked_write', 'on', true)`);
+      }
+      await tx
+        .insert(players)
+        .values({ ...baseRow, ...lockFields })
+        .onConflictDoUpdate({
+          target: players.id,
+          set: {
+            ...baseRow,
+            ...lockFields,
+            discoveredAt,
+          },
+        });
+      await tx
+        .delete(playerAssets)
+        .where(eq(playerAssets.playerId, parsed.id));
+      const finalAssets = [
+        ...assets.map((asset) => {
           const row = playerAssetRowSchema.parse(asset);
           return {
             playerId: row.playerId,
@@ -876,7 +941,24 @@ export class PostgresPlayerCatalog implements PlayerCatalog {
             fetchedAt: row.fetchedAt,
           };
         }),
-      );
+        ...preservedAssets.map((asset) => ({
+          playerId: asset.playerId,
+          kind: asset.kind,
+          upstreamUrl: asset.upstreamUrl,
+          fetchedAt: asset.fetchedAt,
+        })),
+      ];
+      if (finalAssets.length > 0) {
+        await tx.insert(playerAssets).values(finalAssets);
+      }
+    };
+
+    if (options?.nativeVnSource || options?.allowLockedOverwrite) {
+      await this.db.transaction(async (tx) => {
+        await writePlayerAndAssets(tx as unknown as PostgresDatabase);
+      });
+    } else {
+      await writePlayerAndAssets(this.db);
     }
   }
 
@@ -898,22 +980,6 @@ export class PostgresPlayerCatalog implements PlayerCatalog {
       kind: row.kind,
       upstreamUrl: row.upstreamUrl,
       fetchedAt: row.fetchedAt,
-    });
-  }
-
-  async listLoopAssets(): Promise<PlayerAssetRow[]> {
-    const rows = await this.db
-      .select()
-      .from(playerAssets)
-      .where(like(playerAssets.kind, "loop-%"));
-    return rows.flatMap((row) => {
-      const parsed = playerAssetRowSchema.safeParse({
-        playerId: row.playerId,
-        kind: row.kind,
-        upstreamUrl: row.upstreamUrl,
-        fetchedAt: row.fetchedAt,
-      });
-      return parsed.success ? [parsed.data] : [];
     });
   }
 
@@ -1004,29 +1070,6 @@ export class PostgresPlayerCatalog implements PlayerCatalog {
       );
     }
     return claimed;
-  }
-
-  async skipOpenDiscoveryJobs(
-    reason: string,
-    createdAtOnOrBefore: number,
-    now = Date.now(),
-  ): Promise<number> {
-    const result = await this.db
-      .update(ingestJobs)
-      .set({
-        status: "skipped",
-        lastError: reason,
-        completedAt: now,
-        claimedAt: null,
-      })
-      .where(
-        and(
-          eq(ingestJobs.kind, "discovery"),
-          inArray(ingestJobs.status, ["pending", "failed"]),
-          lte(ingestJobs.createdAt, createdAtOnOrBefore),
-        ),
-      );
-    return result.rowCount ?? 0;
   }
 
   async skipDiscoveryJobsByPlayerIds(
@@ -1146,19 +1189,6 @@ export class PostgresPlayerCatalog implements PlayerCatalog {
       .from(players)
       .where(where);
     return rows.map((row) => asPlayerId(row.id));
-  }
-
-  async countOpenIngestJobs(kind?: IngestJobKind): Promise<number> {
-    const rows = await this.db
-      .select({ n: count() })
-      .from(ingestJobs)
-      .where(
-        and(
-          inArray(ingestJobs.status, ["pending", "in_progress"]),
-          kind ? eq(ingestJobs.kind, kind) : undefined,
-        ),
-      );
-    return Number(rows[0]?.n ?? 0);
   }
 
   private async enqueue(

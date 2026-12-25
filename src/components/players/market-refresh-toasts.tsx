@@ -221,7 +221,7 @@ export function MarketRefreshToasts({ ids }: { ids: readonly string[] }) {
   }
 
   return (
-    <div className="fixed bottom-4 left-4 z-40 flex w-[min(100%-2rem,22rem)] flex-col gap-2">
+    <div className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-4 z-40 flex w-[min(100%-2rem,22rem)] flex-col gap-2 md:bottom-4">
       {items.map((item) => {
         const refreshAt = new Date(item.refreshAtMs);
         const player = playersById.get(item.playerId);

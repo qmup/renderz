@@ -18,6 +18,11 @@ import type {
   PlayerTrait,
   SkillNode,
 } from "@/lib/domain/player";
+import type {
+  DraftPoolAEntry,
+  DraftPoolBTier,
+  DraftPoolCBucket,
+} from "@/lib/draft/engine";
 import type { IngestJobKind, IngestJobStatus } from "@/lib/catalog/repository";
 
 export const players = pgTable(
@@ -121,35 +126,36 @@ export const followSyncs = pgTable("follow_syncs", {
   updatedAt: bigint("updated_at", { mode: "number" }).notNull(),
 });
 
-export type RedeemCodeStatus = "active" | "expired";
-
-export const redeemCodes = pgTable(
-  "redeem_codes",
+export const draftPools = pgTable(
+  "draft_pools",
   {
-    code: text("code").primaryKey(),
-    sourceId: text("source_id"),
-    reward: text("reward").notNull().default(""),
-    link: text("link"),
-    status: text("status").$type<RedeemCodeStatus>().notNull().default("active"),
-    startsAt: bigint("starts_at", { mode: "number" }),
-    endsAt: bigint("ends_at", { mode: "number" }),
-    sourceUpdatedAt: bigint("source_updated_at", { mode: "number" }),
+    slug: text("slug").primaryKey(),
+    sourceSlug: text("source_slug").notNull(),
+    programId: text("program_id").notNull(),
+    titleEn: text("title_en").notNull(),
+    titleVi: text("title_vi").notNull(),
+    startsAt: text("starts_at").notNull(),
+    endsAt: text("ends_at").notNull(),
+    tradeablePct: doublePrecision("tradeable_pct").notNull().default(1),
+    poolA: jsonb("pool_a").$type<DraftPoolAEntry[]>().notNull().default([]),
+    poolB: jsonb("pool_b").$type<DraftPoolBTier[]>().notNull().default([]),
+    poolC: jsonb("pool_c").$type<DraftPoolCBucket[]>().notNull().default([]),
     firstSeenAt: bigint("first_seen_at", { mode: "number" }).notNull(),
     syncedAt: bigint("synced_at", { mode: "number" }).notNull(),
   },
   (table) => [
-    index("idx_redeem_codes_status").on(table.status),
-    index("idx_redeem_codes_source_updated_at").on(table.sourceUpdatedAt),
+    index("idx_draft_pools_source_slug").on(table.sourceSlug),
+    index("idx_draft_pools_ends_at").on(table.endsAt),
   ],
 );
 
-export const redeemCodesSyncMeta = pgTable("redeem_codes_sync_meta", {
+export const draftPoolsSyncMeta = pgTable("draft_pools_sync_meta", {
   id: text("id").primaryKey(),
   lastAttemptAt: bigint("last_attempt_at", { mode: "number" }),
   lastSuccessAt: bigint("last_success_at", { mode: "number" }),
-  sourceUpdatedAt: bigint("source_updated_at", { mode: "number" }),
-  activeCount: integer("active_count").notNull().default(0),
-  expiredCount: integer("expired_count").notNull().default(0),
+  liveCount: integer("live_count").notNull().default(0),
+  upcomingCount: integer("upcoming_count").notNull().default(0),
+  endedCount: integer("ended_count").notNull().default(0),
   lastError: text("last_error"),
 });
 

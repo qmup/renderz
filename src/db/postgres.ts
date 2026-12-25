@@ -23,10 +23,17 @@ export function getPostgresDb(): PostgresDatabase {
       max: 1,
       idleTimeoutMillis: 5_000,
       connectionTimeoutMillis: 45_000,
+      keepAlive: true,
+      keepAliveInitialDelayMillis: 10_000,
       allowExitOnIdle: true,
     });
     pool.on("error", (error) => {
       console.error("Postgres pool error", error.message);
+    });
+    pool.on("connect", (client) => {
+      client.on("error", (error) => {
+        console.error("Postgres client error", error.message);
+      });
     });
     globalForPostgres.__postgresPool = pool;
   }

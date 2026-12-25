@@ -52,7 +52,6 @@ export const customPlayerImagesSchema = z.object({
   clubFile: z.string().min(1).optional(),
   leagueFile: z.string().min(1).optional(),
 });
-export type CustomPlayerImages = z.infer<typeof customPlayerImagesSchema>;
 
 export const customPlayerEntrySchema = z.object({
   id: playerIdSchema,

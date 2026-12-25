@@ -47,9 +47,6 @@ export const PLAYER_CARD_IMAGE_KINDS = [
   'composite',
 ] as const;
 
-/** Listing / card-art layers, including the league crest on live frames. */
-export const PLAYER_IMAGE_KINDS = PLAYER_CARD_IMAGE_KINDS;
-
 export const playerCardImageKindSchema = z.enum(PLAYER_CARD_IMAGE_KINDS);
 export type PlayerCardImageKind = z.infer<typeof playerCardImageKindSchema>;
 
@@ -276,7 +273,6 @@ export const skillRequirementSchema = z.object({
   skillId: z.string().min(1),
   level: z.number().int().positive(),
 });
-export type SkillRequirement = z.infer<typeof skillRequirementSchema>;
 
 export const skillNodeSchema = z.object({
   id: z.string().min(1),

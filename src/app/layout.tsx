@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Analytics } from "@vercel/analytics/next";
 import { Geist, Oswald } from "next/font/google";
 import localFont from "next/font/local";
@@ -28,6 +28,10 @@ const cruyff = localFont({
   display: "swap",
   fallback: ["Arial Narrow", "Impact", "sans-serif"],
 });
+
+export const viewport: Viewport = {
+  viewportFit: "cover",
+};
 
 export async function generateMetadata(): Promise<Metadata> {
   const copy = messages[await getLocale()];

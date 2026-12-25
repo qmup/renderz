@@ -4,7 +4,6 @@ import {
   playerArtPublicFileName,
   playerArtPublicSrc,
   playerImageApiSrc,
-  playerImageSrc,
   SHARED_PLAYER_ART_DIR,
 } from "@/lib/images";
 
@@ -13,9 +12,6 @@ describe("player art paths", () => {
     expect(playerArtPublicDir("30920616")).toBe("30920616");
     expect(playerArtPublicFileName("card")).toBe("card.png");
     expect(playerArtPublicSrc("30920616", "card")).toBe(
-      "/player-art/30920616/card.png",
-    );
-    expect(playerImageSrc("30920616", "card")).toBe(
       "/player-art/30920616/card.png",
     );
     expect(playerArtPublicSrc("30920616", "untradeable")).toBe(

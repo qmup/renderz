@@ -49,19 +49,8 @@ export function fm23RankLayout(rank: number): {
   return rank === 6 ? FM23_LAYOUT.rank6 : FM23_LAYOUT.rank;
 }
 
-/** Tight line box so uppercase names do not grow into the badge row. */
-export const FM23_NAME_LINE_HEIGHT = 1;
-
 /** Bottom-center the name on `FM23_LAYOUT.name` so scale stays on the baseline. */
 export const FM23_NAME_TRANSFORM = "translate(-50%, -100%)";
-
-export function fm23NameLineBox(
-  top = FM23_LAYOUT.name.top,
-  fontSize = FM23_LAYOUT.name.fontSize,
-  lineHeight = FM23_NAME_LINE_HEIGHT,
-): { top: number; bottom: number } {
-  return { top: top - fontSize * lineHeight, bottom: top };
-}
 
 export function fm23BadgeLayout(hasLeague: boolean): {
   nation: { left: number; top: number; width: number; height: number };

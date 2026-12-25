@@ -12,10 +12,8 @@ export const playerSortSchema = z.enum([
   "added_desc",
   "fetched_desc",
 ]);
-export type PlayerSort = z.infer<typeof playerSortSchema>;
 
 export const playerViewSchema = z.enum(["list", "grid"]);
-export type PlayerView = z.infer<typeof playerViewSchema>;
 
 export const playerListFiltersSchema = z.object({
   positions: z.array(z.string().min(1)).default([]),
@@ -29,7 +27,6 @@ export const playerListFiltersSchema = z.object({
   /** Off by default: listing currently matches primary `position` only. */
   includeAltPositions: z.boolean().default(false),
 });
-export type PlayerListFilters = z.infer<typeof playerListFiltersSchema>;
 
 export const playerListQuerySchema = z.object({
   q: z.string().default(""),

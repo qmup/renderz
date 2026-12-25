@@ -1,7 +1,11 @@
 import { programLogoSrc } from "@/lib/catalog/programs";
 import { getPlayerCatalog } from "@/lib/catalog/runtime";
 import type { DraftConfig, DraftStatus } from "@/lib/draft/engine";
+import { readStoredDraftConfigs } from "@/lib/draft/sync";
 import type { PlayerSummary } from "@/lib/domain/player";
+
+/** Active drafts that opened within the last 72 hours display the "NEW" badge. */
+const NEW_DRAFT_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
 
 const RIVALS_POOL_B_TIERS = [
   {
@@ -268,8 +272,6 @@ export const DRAFT_CATALOG: readonly DraftConfig[] = [
   },
 ];
 
-export const DEFAULT_DRAFT_SLUG = DRAFT_CATALOG[0]!.slug;
-
 export function draftStatusAt(draft: DraftConfig, nowMs = Date.now()): DraftStatus {
   const start = Date.parse(draft.startsAt);
   const end = Date.parse(draft.endsAt);
@@ -297,8 +299,50 @@ export function listVisibleDrafts(
     });
 }
 
-export function findDraftConfig(slug: string): DraftConfig | undefined {
-  return DRAFT_CATALOG.find((draft) => draft.slug === slug);
+export function findDraftConfig(
+  slug: string,
+  catalog: readonly DraftConfig[] = DRAFT_CATALOG,
+): DraftConfig | undefined {
+  const target = slug.trim().toLowerCase();
+  return catalog.find(
+    (draft) =>
+      draft.slug.toLowerCase() === target ||
+      draft.sourceSlug?.toLowerCase() === target,
+  );
+}
+
+export async function loadDraftCatalog(): Promise<readonly DraftConfig[]> {
+  try {
+    const stored = await readStoredDraftConfigs();
+    if (stored.length > 0) {
+      return stored;
+    }
+  } catch {
+    // Fall back to static seed catalog when Postgres is unavailable.
+  }
+  return DRAFT_CATALOG;
+}
+
+export async function loadDraftConfig(
+  slug: string,
+): Promise<DraftConfig | undefined> {
+  const catalog = await loadDraftCatalog();
+  return findDraftConfig(slug, catalog);
+}
+
+export function isDraftNewAt(draft: DraftConfig, nowMs = Date.now()): boolean {
+  if (draft.isNew) {
+    return true;
+  }
+  const start = Date.parse(draft.startsAt);
+  const end = Date.parse(draft.endsAt);
+  return (
+    Number.isFinite(start) &&
+    Number.isFinite(end) &&
+    nowMs >= start &&
+    nowMs < end &&
+    nowMs - start <= NEW_DRAFT_WINDOW_MS
+  );
 }
 
 export type DraftNavOption = {
@@ -350,7 +394,7 @@ function toNavOption(item: DraftConfig, nowMs: number): DraftNavOption {
     startsAt: item.startsAt,
     endsAt: item.endsAt,
     status: draftStatusAt(item, nowMs),
-    isNew: item.isNew,
+    isNew: isDraftNewAt(item, nowMs),
     poolACount: item.poolA.length,
   };
 }
@@ -358,7 +402,8 @@ function toNavOption(item: DraftConfig, nowMs: number): DraftNavOption {
 export async function loadHydratedDraftIndex(
   nowMs = Date.now(),
 ): Promise<{ drafts: HydratedDraftCard[]; nowMs: number }> {
-  const visible = listVisibleDrafts(DRAFT_CATALOG, nowMs);
+  const draftCatalog = await loadDraftCatalog();
+  const visible = listVisibleDrafts(draftCatalog, nowMs);
   const featuredIds = new Set<string>();
   for (const draft of visible) {
     for (const entry of draft.poolA) {
@@ -386,11 +431,16 @@ export async function loadHydratedDraft(
   slug: string,
   nowMs = Date.now(),
 ): Promise<HydratedDraft | null> {
-  const config = findDraftConfig(slug);
+  const draftCatalog = await loadDraftCatalog();
+  const config = findDraftConfig(slug, draftCatalog);
   if (!config) {
     return null;
   }
-  const ids = collectDraftPlayerIds(config);
+  const resolvedConfig: DraftConfig = {
+    ...config,
+    isNew: isDraftNewAt(config, nowMs),
+  };
+  const ids = collectDraftPlayerIds(resolvedConfig);
   const catalog = getPlayerCatalog();
   const summaries = await catalog.listByIds(ids);
   const playersById: Record<string, PlayerSummary> = {};
@@ -398,15 +448,15 @@ export async function loadHydratedDraft(
     playersById[summary.id] = summary;
   }
 
-  const visible = listVisibleDrafts(DRAFT_CATALOG, nowMs);
-  const navSource = visible.some((item) => item.slug === config.slug)
+  const visible = listVisibleDrafts(draftCatalog, nowMs);
+  const navSource = visible.some((item) => item.slug === resolvedConfig.slug)
     ? visible
-    : [config, ...visible];
+    : [resolvedConfig, ...visible];
 
   return {
-    config,
-    status: draftStatusAt(config, nowMs),
-    programLogo: programLogoSrc(config.programId),
+    config: resolvedConfig,
+    status: draftStatusAt(resolvedConfig, nowMs),
+    programLogo: programLogoSrc(resolvedConfig.programId),
     playersById,
     drafts: navSource.map((item) => toNavOption(item, nowMs)),
   };

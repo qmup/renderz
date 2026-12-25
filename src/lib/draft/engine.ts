@@ -11,6 +11,8 @@ export type DraftPoolAEntry = {
   playerId: string;
   /** Displayed headline drop rate in percent (sum across Pool A = 1.5%). */
   displayOddsPct: number;
+  /** Upstream OVR fallback when the player row has not been hydrated yet. */
+  ovr?: number;
 };
 
 export type DraftPoolBTier = {
@@ -30,6 +32,8 @@ export type DraftStatus = "active" | "upcoming" | "ended";
 
 export type DraftConfig = {
   slug: string;
+  /** Upstream slug on vn.fcmhub.com/drafts (with trailing short id) when synced. */
+  sourceSlug?: string;
   programId: string;
   titleEn: string;
   titleVi: string;
@@ -180,7 +184,7 @@ export function simulateSingleDraw(
   if (pool === "A") {
     const picked = pickWeighted(config.poolA, (entry) => entry.displayOddsPct, rng());
     playerId = picked.playerId;
-    ovr = ovrByPlayerId.get(picked.playerId) ?? 0;
+    ovr = ovrByPlayerId.get(picked.playerId) ?? picked.ovr ?? 0;
   } else if (pool === "B") {
     const tier = pickWeighted(config.poolB, (entry) => entry.tierOddsPct, rng());
     const idx = Math.min(

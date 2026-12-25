@@ -1,5 +1,4 @@
 import { SKIP_REASON_PROGRAM, isDeclinedSyncProgram } from "@/lib/catalog/sync-programs";
-import { SKIP_REASON_TOO_OLD } from "@/lib/catalog/eligibility";
 import { computeBackoffMs, loadUpstreamLimiterConfig } from "@/lib/http/upstream";
 import {
   RateLimitedError,
@@ -14,11 +13,9 @@ import {
   INGEST_LEASE_MS,
 } from "@/lib/ingest/queue";
 
-export const DEFAULT_INGEST_BATCH = 10;
-export const MAX_JOB_ATTEMPTS = 5;
-export const DEFAULT_REFRESH_TTL_MS = 24 * 60 * 60 * 1000;
-/** Opt-in only. The scheduled sync does not stop the queue after old cards. */
-export const CONSECUTIVE_OLD_DISCOVERY_STOP = 0;
+const DEFAULT_INGEST_BATCH = 10;
+const MAX_JOB_ATTEMPTS = 5;
+const DEFAULT_REFRESH_TTL_MS = 24 * 60 * 60 * 1000;
 
 export type IngestSyncResult = {
   sitemapEntries: number;
@@ -89,14 +86,11 @@ export async function runIngestBatch(
     limit?: number;
     now?: number;
     leaseMs?: number;
-    consecutiveOldStop?: number;
     kind?: IngestJobKind;
     onProgress?: (message: string) => void;
   } = {},
 ): Promise<IngestRunResult> {
   const now = options.now ?? Date.now();
-  const consecutiveOldStop =
-    options.consecutiveOldStop ?? CONSECUTIVE_OLD_DISCOVERY_STOP;
   const jobs = await catalog.claimNext(
     options.limit ?? DEFAULT_INGEST_BATCH,
     now,
@@ -108,22 +102,8 @@ export async function runIngestBatch(
   let failed = 0;
   let retried = 0;
   let skipped = 0;
-  let consecutiveOldDiscoveries = 0;
-  let stopDiscoveries = false;
 
   for (const job of jobs) {
-    if (stopDiscoveries && job.kind === "discovery") {
-      await catalog.recordSkipped(
-        job.playerId,
-        job.slug,
-        SKIP_REASON_TOO_OLD,
-        now,
-      );
-      await catalog.markSucceeded(job.id, now);
-      skipped += 1;
-      options.onProgress?.(`skipped queued ${job.kind} ${job.playerId}`);
-      continue;
-    }
     try {
       const outcome = await upsertFromSource(
         catalog,
@@ -136,28 +116,7 @@ export async function runIngestBatch(
         await catalog.markSucceeded(job.id, now);
         skipped += 1;
         options.onProgress?.(`skipped ${job.kind} ${job.playerId}`);
-        if (job.kind === "discovery") {
-          consecutiveOldDiscoveries += 1;
-          if (
-            consecutiveOldStop > 0 &&
-            consecutiveOldDiscoveries >= consecutiveOldStop
-          ) {
-            stopDiscoveries = true;
-            const drained = await catalog.skipOpenDiscoveryJobs(
-              SKIP_REASON_TOO_OLD,
-              job.createdAt,
-              now,
-            );
-            skipped += drained;
-            options.onProgress?.(
-              `stopped discovery after ${consecutiveOldDiscoveries} consecutive old cards; skipped ${drained} queued jobs`,
-            );
-          }
-        }
         continue;
-      }
-      if (job.kind === "discovery") {
-        consecutiveOldDiscoveries = 0;
       }
       await catalog.markSucceeded(job.id, now);
       succeeded += 1;
