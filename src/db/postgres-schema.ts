@@ -132,6 +132,8 @@ export const draftPools = pgTable(
     titleVi: text("title_vi").notNull(),
     startsAt: text("starts_at").notNull(),
     endsAt: text("ends_at").notNull(),
+    backgroundUrl: text("background_url"),
+    themeColor: text("theme_color"),
     poolA: jsonb("pool_a").$type<DraftPoolAEntry[]>().notNull().default([]),
     firstSeenAt: bigint("first_seen_at", { mode: "number" }).notNull(),
     syncedAt: bigint("synced_at", { mode: "number" }).notNull(),

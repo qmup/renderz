@@ -33,6 +33,8 @@ export const DRAFT_CATALOG: readonly DraftConfig[] = [
     titleVi: "Mở Thẻ Rivals E",
     startsAt: "2026-12-10T01:00:00Z",
     endsAt: "2026-12-17T01:00:00Z",
+    backgroundUrl: "https://vn.fcmhub.com/media/poster/rv27-background.a409fdf03c.jpg",
+    themeColor: "#060606",
     poolA: [
       { playerId: "30924071", ovr: 124 }, // Thuram (RB, 124)
       { playerId: "30924067", ovr: 123 }, // Ribéry (LM, 123)
@@ -46,6 +48,8 @@ export const DRAFT_CATALOG: readonly DraftConfig[] = [
     titleVi: "Mở Thẻ Rivals F",
     startsAt: "2026-12-13T01:00:00Z",
     endsAt: "2026-12-20T01:00:00Z",
+    backgroundUrl: "https://vn.fcmhub.com/media/poster/rv27-background.a409fdf03c.jpg",
+    themeColor: "#060606",
     poolA: [
       { playerId: "30924083", ovr: 124 }, // Totti (ST, 124)
       { playerId: "30924087", ovr: 123 }, // Buffon (GK, 123)
@@ -59,6 +63,8 @@ export const DRAFT_CATALOG: readonly DraftConfig[] = [
     titleVi: "Mở Thẻ Chòm Sao Nhân Mã",
     startsAt: "2026-12-10T01:00:00Z",
     endsAt: "2026-12-24T01:00:00Z",
+    backgroundUrl: "https://vn.fcmhub.com/media/poster/stellar27-walkout.483fc19db7.jpg",
+    themeColor: "#050508",
     poolA: [
       { playerId: "30924201", ovr: 124 }, // Essien (CDM, 124)
       { playerId: "24055405", ovr: 123 }, // Ødegaard (CM, 123)
@@ -76,6 +82,8 @@ export const DRAFT_CATALOG: readonly DraftConfig[] = [
     titleVi: "Mở Thẻ Rivals G",
     startsAt: "2026-12-17T01:00:00Z",
     endsAt: "2026-12-24T01:00:00Z",
+    backgroundUrl: "https://vn.fcmhub.com/media/poster/rv27-background.a409fdf03c.jpg",
+    themeColor: "#060606",
     poolA: [
       { playerId: "30924103", ovr: 124 }, // van Persie (ST, 124)
       { playerId: "30924107", ovr: 123 }, // Kuyt (CM, 123)
@@ -89,6 +97,8 @@ export const DRAFT_CATALOG: readonly DraftConfig[] = [
     titleVi: "Mở Thẻ Shapeshifters A",
     startsAt: "2026-12-17T01:00:00Z",
     endsAt: "2026-12-24T01:00:00Z",
+    backgroundUrl: "https://vn.fcmhub.com/media/poster/ss27-background.ec0f2d7f07.jpg",
+    themeColor: "#040707",
     poolA: [
       { playerId: "24055985", ovr: 122 }, // Maguire (ST, 122)
       { playerId: "30924709", ovr: 123 }, // Akinfenwa (CB, 123)
@@ -104,6 +114,8 @@ export const DRAFT_CATALOG: readonly DraftConfig[] = [
     titleVi: "Mở Thẻ Rivals H",
     startsAt: "2026-12-20T01:00:00Z",
     endsAt: "2026-12-27T01:00:00Z",
+    backgroundUrl: "https://vn.fcmhub.com/media/poster/rv27-background.a409fdf03c.jpg",
+    themeColor: "#060606",
     poolA: [
       { playerId: "30924113", ovr: 124 }, // Iniesta (CM, 124)
       { playerId: "30924127", ovr: 123 }, // Carles Puyol (CB, 123)
@@ -117,6 +129,8 @@ export const DRAFT_CATALOG: readonly DraftConfig[] = [
     titleVi: "Mở Thẻ Shapeshifters B",
     startsAt: "2026-12-20T01:00:00Z",
     endsAt: "2026-12-27T01:00:00Z",
+    backgroundUrl: "https://vn.fcmhub.com/media/poster/ss27-background.ec0f2d7f07.jpg",
+    themeColor: "#040707",
     poolA: [
       { playerId: "30924703", ovr: 124 }, // Cafu (CDM, 124)
       { playerId: "24055901", ovr: 123 }, // Davies (ST, 123)
@@ -126,6 +140,40 @@ export const DRAFT_CATALOG: readonly DraftConfig[] = [
     ],
   },
 ];
+
+/**
+ * Convert an upstream FCMHub poster URL (`https://vn.fcmhub.com/media/...`) into
+ * a same-origin cached proxy path so the browser never hits hotlink 403s.
+ */
+export function draftBackgroundSrc(
+  backgroundUrl: string | undefined,
+): string | undefined {
+  if (!backgroundUrl) return undefined;
+  const trimmed = backgroundUrl.trim();
+  if (!trimmed) return undefined;
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) {
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (
+      parsed.protocol === "https:" &&
+      parsed.hostname.toLowerCase() === "vn.fcmhub.com" &&
+      parsed.pathname.startsWith("/media/")
+    ) {
+      const segments = parsed.pathname
+        .split("/")
+        .filter(Boolean)
+        .map((segment) => encodeURIComponent(segment));
+      if (segments.length >= 2) {
+        return `/api/images/draft-bg/${segments.join("/")}`;
+      }
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
 
 /**
  * Non-ended (Upcoming + Active) drafts ordered Upcoming first, then Active.
@@ -186,6 +234,8 @@ export async function loadHydratedDraftIndex(
       slug: draft.slug,
       programId: draft.programId,
       programLogo: programLogoSrc(draft.programId),
+      backgroundImage: draftBackgroundSrc(draft.backgroundUrl),
+      themeColor: draft.themeColor,
       titleEn: draft.titleEn,
       titleVi: draft.titleVi,
       startsAt: draft.startsAt,

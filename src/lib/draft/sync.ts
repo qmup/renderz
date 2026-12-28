@@ -63,6 +63,8 @@ function rowToDraftConfig(row: typeof draftPools.$inferSelect): DraftConfig {
     titleVi: row.titleVi.replace(/chiêu\s+mộ/giu, "Mở Thẻ"),
     startsAt: row.startsAt,
     endsAt: row.endsAt,
+    ...(row.backgroundUrl ? { backgroundUrl: row.backgroundUrl } : {}),
+    ...(row.themeColor ? { themeColor: row.themeColor } : {}),
     poolA: sanitizePoolA(row.poolA),
   };
 }
@@ -171,8 +173,11 @@ async function upsertDraftRow(
   item: ParsedFcmhubDraft,
   firstSeenAt: number,
   now: number,
+  prev?: typeof draftPools.$inferSelect,
 ): Promise<void> {
   const poolA = sanitizePoolA(item.poolA);
+  const backgroundUrl = item.backgroundUrl ?? prev?.backgroundUrl ?? null;
+  const themeColor = item.themeColor ?? prev?.themeColor ?? null;
   await db
     .insert(draftPools)
     .values({
@@ -183,6 +188,8 @@ async function upsertDraftRow(
       titleVi: item.titleVi,
       startsAt: item.startsAt,
       endsAt: item.endsAt,
+      backgroundUrl,
+      themeColor,
       poolA,
       firstSeenAt,
       syncedAt: now,
@@ -196,6 +203,8 @@ async function upsertDraftRow(
         titleVi: item.titleVi,
         startsAt: item.startsAt,
         endsAt: item.endsAt,
+        backgroundUrl,
+        themeColor,
         poolA,
         syncedAt: now,
       },
@@ -302,6 +311,8 @@ async function runSyncOnce(options: {
       }
 
       const prev = existingBySlug.get(item.slug) ?? prevBySource;
+      const nextBackgroundUrl = item.backgroundUrl ?? prev?.backgroundUrl ?? null;
+      const nextThemeColor = item.themeColor ?? prev?.themeColor ?? null;
       const serializedNext = JSON.stringify({
         sourceSlug: item.sourceSlug,
         programId: item.programId,
@@ -309,6 +320,8 @@ async function runSyncOnce(options: {
         titleVi: item.titleVi,
         startsAt: item.startsAt,
         endsAt: item.endsAt,
+        backgroundUrl: nextBackgroundUrl,
+        themeColor: nextThemeColor,
         poolA: sanitizePoolA(item.poolA),
       });
       const serializedPrev = prev
@@ -319,11 +332,13 @@ async function runSyncOnce(options: {
             titleVi: prev.titleVi,
             startsAt: prev.startsAt,
             endsAt: prev.endsAt,
+            backgroundUrl: prev.backgroundUrl ?? null,
+            themeColor: prev.themeColor ?? null,
             poolA: sanitizePoolA(prev.poolA),
           })
         : null;
 
-      await upsertDraftRow(db, item, prev?.firstSeenAt ?? now, now);
+      await upsertDraftRow(db, item, prev?.firstSeenAt ?? now, now, prev);
       if (!prev) {
         added += 1;
       } else if (serializedPrev !== serializedNext) {

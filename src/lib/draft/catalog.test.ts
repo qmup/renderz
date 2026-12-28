@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   DRAFT_CATALOG,
+  draftBackgroundSrc,
   isDraftEndingSoonAt,
   listVisibleDrafts,
   partitionPoolAPlayers,
@@ -174,5 +175,18 @@ describe("draft catalog sorting & Pool A partitioning", () => {
     expect(result.headlineOvr).toBe(125);
     expect(result.headlinePlayers).toHaveLength(3);
     expect(result.subPlayers).toHaveLength(6);
+  });
+
+  it("maps FCMHub poster URLs to the same-origin draft-bg proxy route", () => {
+    expect(
+      draftBackgroundSrc(
+        "https://vn.fcmhub.com/media/poster/ww27-background.6185ae6f71.jpg",
+      ),
+    ).toBe("/api/images/draft-bg/media/poster/ww27-background.6185ae6f71.jpg");
+    expect(draftBackgroundSrc("/draft-backgrounds/ww27.jpg")).toBe(
+      "/draft-backgrounds/ww27.jpg",
+    );
+    expect(draftBackgroundSrc("https://evil.example.com/bg.jpg")).toBeUndefined();
+    expect(draftBackgroundSrc(undefined)).toBeUndefined();
   });
 });

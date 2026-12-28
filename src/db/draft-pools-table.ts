@@ -10,10 +10,14 @@ CREATE TABLE IF NOT EXISTS draft_pools (
   title_vi text NOT NULL,
   starts_at text NOT NULL,
   ends_at text NOT NULL,
+  background_url text,
+  theme_color text,
   pool_a jsonb NOT NULL DEFAULT '[]'::jsonb,
   first_seen_at bigint NOT NULL,
   synced_at bigint NOT NULL
 );
+ALTER TABLE draft_pools ADD COLUMN IF NOT EXISTS background_url text;
+ALTER TABLE draft_pools ADD COLUMN IF NOT EXISTS theme_color text;
 CREATE INDEX IF NOT EXISTS idx_draft_pools_source_slug ON draft_pools (source_slug);
 CREATE INDEX IF NOT EXISTS idx_draft_pools_ends_at ON draft_pools (ends_at);
 

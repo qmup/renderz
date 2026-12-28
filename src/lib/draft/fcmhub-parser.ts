@@ -4,7 +4,8 @@ import {
 } from "@/lib/catalog/programs";
 import type { DraftConfig, DraftPoolAEntry } from "@/lib/draft/types";
 
-export const FCMHUB_VN_DRAFTS_URL = "https://vn.fcmhub.com/drafts";
+export const FCMHUB_VN_ORIGIN = "https://vn.fcmhub.com";
+export const FCMHUB_VN_DRAFTS_URL = `${FCMHUB_VN_ORIGIN}/drafts`;
 
 const CROSS_EVENT_KEYS = new Set([
   "ICONS",
@@ -158,6 +159,77 @@ function toCanonicalProgramId(rawToken: string | undefined): string | undefined 
   if (!cleaned) return undefined;
   const byCatalog = canonicalProgramByKey.get(normalizeProgramKey(cleaned));
   return byCatalog ?? `PROGRAM_${cleaned}`;
+}
+
+function resolveFcmhubAssetUrl(pathValue: unknown): string | undefined {
+  if (typeof pathValue !== "string") return undefined;
+  const trimmed = pathValue.trim();
+  if (!trimmed) return undefined;
+  try {
+    const resolved = new URL(trimmed, FCMHUB_VN_ORIGIN);
+    if (resolved.protocol !== "https:") return undefined;
+    return resolved.toString();
+  } catch {
+    return undefined;
+  }
+}
+
+function parseHexColor(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  return /^#[0-9a-f]{3,8}$/i.test(trimmed) ? trimmed : undefined;
+}
+
+function resolveDraftArt(
+  sourceSlug: string,
+  programId: string,
+  artMap: Record<string, unknown> | undefined,
+): { backgroundUrl?: string; themeColor?: string } {
+  if (!artMap) return {};
+
+  const direct = artMap[sourceSlug];
+  if (isRecord(direct)) {
+    const backgroundUrl =
+      resolveFcmhubAssetUrl(direct.scene) ??
+      resolveFcmhubAssetUrl(direct.walkout);
+    const themeColor = parseHexColor(direct.night);
+    if (backgroundUrl) {
+      return {
+        backgroundUrl,
+        ...(themeColor ? { themeColor } : {}),
+      };
+    }
+  }
+
+  // Fallback: reuse background artwork from another draft in the same program.
+  const targetKey = normalizeProgramKey(programId);
+  if (targetKey) {
+    for (const entry of Object.values(artMap)) {
+      if (!isRecord(entry)) continue;
+      const token =
+        programTokenFromArtPath(entry.scene) ??
+        programTokenFromArtPath(entry.walkout) ??
+        programTokenFromArtPath(entry.logo);
+      const entryProgramId = toCanonicalProgramId(token);
+      if (
+        entryProgramId &&
+        normalizeProgramKey(entryProgramId) === targetKey
+      ) {
+        const backgroundUrl =
+          resolveFcmhubAssetUrl(entry.scene) ??
+          resolveFcmhubAssetUrl(entry.walkout);
+        const themeColor = parseHexColor(entry.night);
+        if (backgroundUrl) {
+          return {
+            backgroundUrl,
+            ...(themeColor ? { themeColor } : {}),
+          };
+        }
+      }
+    }
+  }
+
+  return {};
 }
 
 function programTokenFromArtPath(pathValue: unknown): string | undefined {
@@ -498,6 +570,8 @@ export function parseFcmhubDraftsHtml(html: string): ParsedFcmhubDraftsPage {
               artMap,
             );
 
+            const art = resolveDraftArt(sourceSlug, programId, artMap);
+
             drafts.push({
               slug,
               sourceSlug,
@@ -507,6 +581,8 @@ export function parseFcmhubDraftsHtml(html: string): ParsedFcmhubDraftsPage {
               titleVi,
               startsAt,
               endsAt,
+              ...(art.backgroundUrl ? { backgroundUrl: art.backgroundUrl } : {}),
+              ...(art.themeColor ? { themeColor: art.themeColor } : {}),
               poolA: parsedPool.poolA,
             });
             sectionCounts[section] += 1;

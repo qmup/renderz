@@ -89,6 +89,8 @@ describe("fcmhub drafts parser", () => {
       art: {
         "winter-wonders-draft-c-16no": {
           logo: "/media/poster/ww27-logo.eb1804b343.png",
+          scene: "/media/poster/ww27-background.6185ae6f71.jpg",
+          night: "#040607",
         },
       },
       live: [
@@ -150,6 +152,10 @@ describe("fcmhub drafts parser", () => {
     expect(live.programId).toBe("PROGRAM_WW27");
     expect(live.titleEn).toBe("Winter Wonders Draft A");
     expect(live.titleVi).toBe("Mở Thẻ Winter Wonders A");
+    expect(live.backgroundUrl).toBe(
+      "https://vn.fcmhub.com/media/poster/ww27-background.6185ae6f71.jpg",
+    );
+    expect(live.themeColor).toBe("#040607");
     expect(live.poolA).toEqual([
       { playerId: "30925114", ovr: 123 },
       { playerId: "24056322", ovr: 122 },
@@ -160,5 +166,9 @@ describe("fcmhub drafts parser", () => {
     expect(upcoming.slug).toBe("winter-wonders-c");
     expect(upcoming.programId).toBe("PROGRAM_WW27");
     expect(upcoming.titleVi).toBe("Mở Thẻ Winter Wonders C");
+    expect(upcoming.backgroundUrl).toBe(
+      "https://vn.fcmhub.com/media/poster/ww27-background.6185ae6f71.jpg",
+    );
+    expect(upcoming.themeColor).toBe("#040607");
   });
 });

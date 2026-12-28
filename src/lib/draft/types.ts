@@ -19,6 +19,10 @@ export type DraftConfig = {
   startsAt: string;
   /** ISO-8601 UTC end timestamp. */
   endsAt: string;
+  /** Upstream background poster URL (e.g. vn.fcmhub.com/media/poster/...). */
+  backgroundUrl?: string;
+  /** Optional dark accent hex color paired with the background artwork. */
+  themeColor?: string;
   poolA: readonly DraftPoolAEntry[];
 };
 
@@ -26,6 +30,10 @@ export type HydratedDraftCard = {
   slug: string;
   programId: string;
   programLogo?: string;
+  /** Same-origin proxied background image URL for this draft. */
+  backgroundImage?: string;
+  /** Optional dark accent hex color paired with the background artwork. */
+  themeColor?: string;
   titleEn: string;
   titleVi: string;
   startsAt: string;

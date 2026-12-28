@@ -38,7 +38,7 @@ async function main() {
   for (const draft of visible) {
     const state = Date.parse(draft.startsAt) > nowMs ? "upcoming" : "active";
     console.log(
-      `  [${state}] ${draft.slug} (${draft.programId}) — ${draft.titleVi} | ${draft.startsAt} -> ${draft.endsAt} | poolA=${draft.poolA.length}`,
+      `  [${state}] ${draft.slug} (${draft.programId}) — ${draft.titleVi} | ${draft.startsAt} -> ${draft.endsAt} | poolA=${draft.poolA.length} | bg=${draft.backgroundUrl ? "yes" : "no"}`,
     );
   }
 }
