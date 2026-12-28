@@ -5,10 +5,8 @@ import { useMemo, useState, type CSSProperties } from "react";
 import {
   ArrowRight,
   CalendarClock,
-  ChevronUp,
   Crown,
   Flame,
-  LayoutGrid,
 } from "lucide-react";
 import { PlayerCardArt } from "@/components/players/player-card-art";
 import { usePreferences } from "@/components/providers/preferences-provider";
@@ -66,17 +64,6 @@ function formatScheduleEndpoint(iso: string, locale: string): string | null {
   }).format(parsed);
 
   return `${weekdayShort}, ${enDate}`;
-}
-
-function formatOvrRange(players: readonly PlayerSummary[]): string {
-  if (players.length === 0) return "";
-  let min = players[0]!.rating;
-  let max = players[0]!.rating;
-  for (const p of players) {
-    if (p.rating < min) min = p.rating;
-    if (p.rating > max) max = p.rating;
-  }
-  return min === max ? `${max} OVR` : `${min}–${max} OVR`;
 }
 
 function DraftScheduleBanner({
@@ -203,157 +190,6 @@ function DraftScheduleBanner({
   );
 }
 
-function HeadlinePoolAStage({
-  players,
-  headlineOvr,
-  priorityCard,
-  hasBackground,
-}: {
-  players: readonly PlayerSummary[];
-  headlineOvr: number;
-  priorityCard: boolean;
-  hasBackground: boolean;
-}) {
-  const { m } = usePreferences();
-  const count = players.length;
-  const artSize = count === 1 ? 160 : count === 2 ? 140 : count === 3 ? 130 : 120;
-
-  return (
-    <div
-      className={cn(
-        "relative flex flex-col items-center gap-2.5 overflow-hidden rounded-2xl border px-2.5 py-3 sm:gap-3 sm:px-4 sm:py-4",
-        hasBackground
-          ? "border-amber-400/30 bg-black/28 backdrop-blur-[2px]"
-          : "border-amber-500/30 bg-gradient-to-b from-amber-500/[0.11] via-amber-500/[0.03] to-emerald-500/[0.06] dark:border-amber-400/25 dark:from-amber-400/[0.13] dark:via-amber-400/[0.03] dark:to-emerald-500/[0.06]",
-      )}
-    >
-      {/* Breathing golden spotlight aura */}
-      <div
-        aria-hidden
-        className="draft-hero-halo pointer-events-none absolute top-1/2 left-1/2 h-40 w-64 rounded-full bg-amber-400/25 blur-3xl dark:bg-amber-400/22"
-      />
-
-      {/* Glowing podium ring at bottom */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute bottom-2 left-1/2 h-3 w-44 -translate-x-1/2 rounded-full bg-gradient-to-r from-transparent via-amber-400/40 to-transparent blur-sm"
-      />
-
-      {/* Spotlight header pill */}
-      <span
-        className={cn(
-          "relative z-10 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold tracking-[0.1em] uppercase shadow-2xs",
-          hasBackground
-            ? "border-amber-400/45 bg-black/60 text-amber-200 backdrop-blur-xs"
-            : "border-amber-500/45 bg-amber-500/15 text-amber-800 dark:border-amber-400/40 dark:bg-amber-400/15 dark:text-amber-200",
-        )}
-      >
-        <Crown
-          className={cn(
-            "size-3 shrink-0",
-            hasBackground
-              ? "text-amber-300"
-              : "text-amber-600 dark:text-amber-300",
-          )}
-          aria-hidden
-        />
-        <span className="tabular-nums">{m.draftHeadlineBadge(headlineOvr)}</span>
-      </span>
-
-      {/* Always-visible Headline Card(s) */}
-      <div
-        className={cn(
-          "relative z-10 w-full",
-          count === 1 && "flex justify-center",
-          count === 2 && "flex items-end justify-center gap-3 sm:gap-6",
-          count === 3 &&
-            "mx-auto grid max-w-[336px] grid-cols-3 items-end justify-items-center gap-1.5 sm:max-w-[436px] sm:gap-3.5",
-          count >= 4 && "flex flex-wrap items-end justify-center gap-2 sm:gap-4",
-        )}
-      >
-        {players.map((player, idx) => {
-          const displayName = cardDisplayName(player);
-          const isCenterTrio = count === 3 && idx === 1;
-          const floatDelaySec = Number((idx * 0.55).toFixed(2));
-          const sheenDelaySec = Number((0.35 + idx * 0.85).toFixed(2));
-
-          return (
-            <div
-              key={player.id}
-              className={cn(
-                "flex flex-col items-center",
-                count === 1 && "w-[136px] sm:w-[158px]",
-                count === 2 && "w-[116px] sm:w-[138px]",
-                count === 3 && "w-full max-w-[102px] sm:max-w-[132px]",
-                count >= 4 && "w-[94px] sm:w-[120px]",
-                isCenterTrio && "-translate-y-1 sm:-translate-y-1.5",
-              )}
-            >
-              <Link
-                href={`/players/${player.id}`}
-                style={
-                  {
-                    "--hero-delay": `${floatDelaySec}s`,
-                    "--sheen-delay": `${sheenDelaySec}s`,
-                  } as CSSProperties
-                }
-                className="draft-hero-float group/hero flex w-full flex-col items-center gap-1.5 focus-visible:outline-none"
-              >
-                <div className="relative w-full drop-shadow-[0_12px_20px_rgba(0,0,0,0.34)] transition-transform duration-300 ease-out group-hover/hero:-translate-y-1 group-hover/hero:scale-[1.06] group-hover/hero:drop-shadow-[0_16px_26px_rgba(245,158,11,0.38)] group-focus-visible/hero:scale-[1.06] dark:drop-shadow-[0_14px_24px_rgba(0,0,0,0.6)]">
-                  <PlayerCardArt
-                    id={player.id}
-                    kinds={player.availableImageKinds}
-                    rating={player.rating}
-                    position={player.position}
-                    auctionable={player.auctionable}
-                    displayName={displayName}
-                    playStyles={player.playStyles}
-                    nameColor={player.nameColor}
-                    ratingColor={player.ratingColor}
-                    positionColor={player.positionColor}
-                    size={artSize}
-                    priority={priorityCard && idx < 2}
-                  />
-                  {/* Clipped holographic foil shimmer */}
-                  <span
-                    aria-hidden
-                    className="pointer-events-none absolute inset-[8%] overflow-hidden rounded-xl"
-                  >
-                    <span className="draft-hero-sheen absolute -inset-4 block" />
-                  </span>
-                </div>
-
-                <div
-                  className={cn(
-                    "flex max-w-full items-center gap-1 rounded-full border px-2 py-0.5 text-[10.5px] font-semibold shadow-2xs backdrop-blur-xs transition-colors",
-                    hasBackground
-                      ? "border-amber-400/35 bg-black/72 text-white group-hover/hero:border-amber-400/80 group-hover/hero:text-amber-300"
-                      : "border-amber-500/30 bg-background/85 group-hover/hero:border-amber-500/70 group-hover/hero:text-amber-700 dark:border-amber-400/25 dark:bg-zinc-900/85 dark:group-hover/hero:border-amber-400/70 dark:group-hover/hero:text-amber-300",
-                  )}
-                >
-                  <span className="truncate">{displayName}</span>
-                  {player.position ? (
-                    <span
-                      className={cn(
-                        "shrink-0 text-[9.5px] font-bold uppercase",
-                        hasBackground
-                          ? "text-white/70"
-                          : "text-muted-foreground",
-                      )}
-                    >
-                      · {player.position}
-                    </span>
-                  ) : null}
-                </div>
-              </Link>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
 function SubCardItem({
   player,
   hasBackground,
@@ -409,136 +245,209 @@ function SubCardItem({
   );
 }
 
-function SubPoolAShelf({
-  players,
+function PoolAShowcaseStage({
+  headlinePlayers,
+  subPlayers,
+  headlineOvr,
+  priorityCard,
   hasBackground,
 }: {
-  players: readonly PlayerSummary[];
+  headlinePlayers: readonly PlayerSummary[];
+  subPlayers: readonly PlayerSummary[];
+  headlineOvr: number;
+  priorityCard: boolean;
   hasBackground: boolean;
 }) {
   const { m } = usePreferences();
-  const [expanded, setExpanded] = useState(false);
-
-  if (players.length === 0) {
-    return null;
-  }
-
-  const ovrRange = formatOvrRange(players);
-  const canMarquee = players.length >= 2;
-  const marqueeDurationSec = Number(Math.max(10, players.length * 4.6).toFixed(1));
+  const count = headlinePlayers.length;
+  const artSize = count === 1 ? 160 : count === 2 ? 140 : count === 3 ? 130 : 120;
+  const canMarquee = subPlayers.length >= 2;
+  const marqueeDurationSec = Number(
+    Math.max(10, subPlayers.length * 4.6).toFixed(1),
+  );
 
   return (
     <div
       className={cn(
-        "flex flex-col gap-2 rounded-xl border p-2.5 sm:gap-2.5 sm:p-3",
+        "relative z-10 flex flex-1 flex-col items-center justify-between gap-3.5 overflow-hidden rounded-2xl border px-2.5 py-3.5 sm:gap-4 sm:px-4 sm:py-4.5",
         hasBackground
-          ? "border-white/15 bg-black/52 backdrop-blur-md"
-          : "border-border/80 bg-muted/35 dark:border-white/10 dark:bg-white/[0.03]",
+          ? "border-amber-400/25 bg-black/32 backdrop-blur-[2px]"
+          : "border-amber-500/30 bg-gradient-to-b from-amber-500/[0.11] via-amber-500/[0.03] to-emerald-500/[0.06] dark:border-amber-400/25 dark:from-amber-400/[0.13] dark:via-amber-400/[0.03] dark:to-emerald-500/[0.06]",
       )}
     >
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-1.5 text-[11px]">
-          <span
-            className={cn(
-              "font-bold tracking-wider uppercase",
-              hasBackground ? "text-white/75" : "text-muted-foreground",
-            )}
-          >
-            {m.draftSubPoolALabel}
-          </span>
-          <span
-            className={cn(
-              "rounded-md border px-1.5 py-0.5 text-[10px] font-semibold tabular-nums",
-              hasBackground
-                ? "border-white/20 bg-white/10 text-white"
-                : "border-border/80 bg-background/80 dark:bg-zinc-900/75",
-            )}
-          >
-            {ovrRange}
-          </span>
-        </div>
+      {/* Breathing golden spotlight aura behind headline stars */}
+      <div
+        aria-hidden
+        className="draft-hero-halo pointer-events-none absolute top-[28%] left-1/2 h-44 w-72 rounded-full bg-amber-400/25 blur-3xl dark:bg-amber-400/22"
+      />
 
-        {canMarquee ? (
-          <button
-            type="button"
-            aria-expanded={expanded}
-            onClick={() => setExpanded((prev) => !prev)}
+      {/* Headline Spotlight Section */}
+      <div className="relative z-10 flex w-full flex-col items-center gap-2.5 sm:gap-3">
+        <span
+          className={cn(
+            "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold tracking-[0.1em] uppercase shadow-2xs",
+            hasBackground
+              ? "border-amber-400/45 bg-black/60 text-amber-200 backdrop-blur-xs"
+              : "border-amber-500/45 bg-amber-500/15 text-amber-800 dark:border-amber-400/40 dark:bg-amber-400/15 dark:text-amber-200",
+          )}
+        >
+          <Crown
             className={cn(
-              "inline-flex min-h-7 shrink-0 items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold shadow-2xs transition active:scale-[0.98]",
+              "size-3 shrink-0",
               hasBackground
-                ? "border-white/20 bg-white/12 text-white hover:border-amber-400/60 hover:bg-amber-400/20"
-                : "border-border/85 bg-background/90 text-foreground hover:border-amber-500/50 hover:bg-amber-500/10 dark:bg-zinc-900/85 dark:hover:border-amber-400/50 dark:hover:bg-amber-400/12",
+                ? "text-amber-300"
+                : "text-amber-600 dark:text-amber-300",
             )}
-          >
-            {expanded ? (
-              <>
-                <ChevronUp className="size-3.5 shrink-0" aria-hidden />
-                <span>{m.draftShowMarquee}</span>
-              </>
-            ) : (
-              <>
-                <LayoutGrid className="size-3 shrink-0" aria-hidden />
-                <span>{m.draftShowAll}</span>
-              </>
-            )}
-          </button>
-        ) : null}
+            aria-hidden
+          />
+          <span className="tabular-nums">
+            {m.draftHeadlineBadge(headlineOvr)}
+          </span>
+        </span>
+
+        {/* Always-visible Headline Card(s) */}
+        <div
+          className={cn(
+            "w-full",
+            count === 1 && "flex justify-center",
+            count === 2 && "flex items-end justify-center gap-3 sm:gap-6",
+            count === 3 &&
+              "mx-auto grid max-w-[336px] grid-cols-3 items-end justify-items-center gap-1.5 sm:max-w-[436px] sm:gap-3.5",
+            count >= 4 &&
+              "flex flex-wrap items-end justify-center gap-2 sm:gap-4",
+          )}
+        >
+          {headlinePlayers.map((player, idx) => {
+            const displayName = cardDisplayName(player);
+            const isCenterTrio = count === 3 && idx === 1;
+            const floatDelaySec = Number((idx * 0.55).toFixed(2));
+            const sheenDelaySec = Number((0.35 + idx * 0.85).toFixed(2));
+
+            return (
+              <div
+                key={player.id}
+                className={cn(
+                  "flex flex-col items-center",
+                  count === 1 && "w-[136px] sm:w-[158px]",
+                  count === 2 && "w-[116px] sm:w-[138px]",
+                  count === 3 && "w-full max-w-[102px] sm:max-w-[132px]",
+                  count >= 4 && "w-[94px] sm:w-[120px]",
+                  isCenterTrio && "-translate-y-1 sm:-translate-y-1.5",
+                )}
+              >
+                <Link
+                  href={`/players/${player.id}`}
+                  style={
+                    {
+                      "--hero-delay": `${floatDelaySec}s`,
+                      "--sheen-delay": `${sheenDelaySec}s`,
+                    } as CSSProperties
+                  }
+                  className="draft-hero-float group/hero flex w-full flex-col items-center gap-1.5 focus-visible:outline-none"
+                >
+                  <div className="relative w-full drop-shadow-[0_12px_20px_rgba(0,0,0,0.34)] transition-transform duration-300 ease-out group-hover/hero:-translate-y-1 group-hover/hero:scale-[1.06] group-hover/hero:drop-shadow-[0_16px_26px_rgba(245,158,11,0.38)] group-focus-visible/hero:scale-[1.06] dark:drop-shadow-[0_14px_24px_rgba(0,0,0,0.6)]">
+                    <PlayerCardArt
+                      id={player.id}
+                      kinds={player.availableImageKinds}
+                      rating={player.rating}
+                      position={player.position}
+                      auctionable={player.auctionable}
+                      displayName={displayName}
+                      playStyles={player.playStyles}
+                      nameColor={player.nameColor}
+                      ratingColor={player.ratingColor}
+                      positionColor={player.positionColor}
+                      size={artSize}
+                      priority={priorityCard && idx < 2}
+                    />
+                    {/* Clipped holographic foil shimmer */}
+                    <span
+                      aria-hidden
+                      className="pointer-events-none absolute inset-[8%] overflow-hidden rounded-xl"
+                    >
+                      <span className="draft-hero-sheen absolute -inset-4 block" />
+                    </span>
+                  </div>
+
+                  <div
+                    className={cn(
+                      "flex max-w-full items-center gap-1 rounded-full border px-2 py-0.5 text-[10.5px] font-semibold shadow-2xs backdrop-blur-xs transition-colors",
+                      hasBackground
+                        ? "border-amber-400/35 bg-black/72 text-white group-hover/hero:border-amber-400/80 group-hover/hero:text-amber-300"
+                        : "border-amber-500/30 bg-background/85 group-hover/hero:border-amber-500/70 group-hover/hero:text-amber-700 dark:border-amber-400/25 dark:bg-zinc-900/85 dark:group-hover/hero:border-amber-400/70 dark:group-hover/hero:text-amber-300",
+                    )}
+                  >
+                    <span className="truncate">{displayName}</span>
+                    {player.position ? (
+                      <span
+                        className={cn(
+                          "shrink-0 text-[9.5px] font-bold uppercase",
+                          hasBackground
+                            ? "text-white/70"
+                            : "text-muted-foreground",
+                        )}
+                      >
+                        · {player.position}
+                      </span>
+                    ) : null}
+                  </div>
+                </Link>
+              </div>
+            );
+          })}
+        </div>
       </div>
 
-      {!canMarquee ? (
-        <div className="flex justify-center">
-          <SubCardItem
-            player={players[0]!}
-            hasBackground={hasBackground}
-            className="w-[84px] sm:w-[92px]"
-          />
-        </div>
-      ) : expanded ? (
-        <div className="flex flex-wrap justify-center gap-2 pt-0.5 sm:gap-2.5">
-          {players.map((player, idx) => (
-            <SubCardItem
-              key={player.id}
-              player={player}
-              hasBackground={hasBackground}
-              className="draft-expand-card w-[82px] sm:w-[92px]"
-              style={{ "--expand-delay": `${idx * 35}ms` } as CSSProperties}
-            />
-          ))}
-        </div>
-      ) : (
-        <div
-          className="draft-marquee-viewport mx-auto w-full overflow-hidden py-0.5"
-          style={
-            {
-              "--sub-count": players.length,
-              "--marquee-dur": `${marqueeDurationSec}s`,
-            } as CSSProperties
-          }
-        >
-          <div className="draft-marquee-track flex w-max items-start">
-            <div className="flex shrink-0 items-start">
-              {players.map((player) => (
-                <SubCardItem
-                  key={player.id}
-                  player={player}
-                  hasBackground={hasBackground}
-                  className="mr-2.5 w-[84px] sm:mr-3 sm:w-[92px]"
-                />
-              ))}
+      {/* Seamless Lower-OVR Pool A Marquee (no divider, no label, no toggle) */}
+      {subPlayers.length > 0 ? (
+        <div className="relative z-10 w-full">
+          {!canMarquee ? (
+            <div className="flex justify-center">
+              <SubCardItem
+                player={subPlayers[0]!}
+                hasBackground={hasBackground}
+                className="w-[84px] sm:w-[92px]"
+              />
             </div>
-            <div className="draft-marquee-clone flex shrink-0 items-start" aria-hidden>
-              {players.map((player) => (
-                <SubCardItem
-                  key={`clone-${player.id}`}
-                  player={player}
-                  hasBackground={hasBackground}
-                  className="mr-2.5 w-[84px] sm:mr-3 sm:w-[92px]"
-                />
-              ))}
+          ) : (
+            <div
+              className="draft-marquee-viewport mx-auto w-full overflow-hidden py-0.5"
+              style={
+                {
+                  "--sub-count": subPlayers.length,
+                  "--marquee-dur": `${marqueeDurationSec}s`,
+                } as CSSProperties
+              }
+            >
+              <div className="draft-marquee-track flex w-max items-start">
+                <div className="flex shrink-0 items-start">
+                  {subPlayers.map((player) => (
+                    <SubCardItem
+                      key={player.id}
+                      player={player}
+                      hasBackground={hasBackground}
+                      className="mr-2.5 w-[84px] sm:mr-3 sm:w-[92px]"
+                    />
+                  ))}
+                </div>
+                <div
+                  className="draft-marquee-clone flex shrink-0 items-start"
+                  aria-hidden
+                >
+                  {subPlayers.map((player) => (
+                    <SubCardItem
+                      key={`clone-${player.id}`}
+                      player={player}
+                      hasBackground={hasBackground}
+                      className="mr-2.5 w-[84px] sm:mr-3 sm:w-[92px]"
+                    />
+                  ))}
+                </div>
+              </div>
             </div>
-          </div>
+          )}
         </div>
-      )}
+      ) : null}
     </div>
   );
 }
@@ -718,17 +627,15 @@ function DraftShowcaseCard({
         />
       </div>
 
-      {/* Pool A Cards Display */}
+      {/* Unified Pool A Showcase Stage (Headline + Marquee on one seamless background) */}
       {headlinePlayers.length > 0 && headlineOvr !== null ? (
-        <div className="relative z-10 flex flex-col gap-2.5 sm:gap-3">
-          <HeadlinePoolAStage
-            players={headlinePlayers}
-            headlineOvr={headlineOvr}
-            priorityCard={priorityCard}
-            hasBackground={hasBackground}
-          />
-          <SubPoolAShelf players={subPlayers} hasBackground={hasBackground} />
-        </div>
+        <PoolAShowcaseStage
+          headlinePlayers={headlinePlayers}
+          subPlayers={subPlayers}
+          headlineOvr={headlineOvr}
+          priorityCard={priorityCard}
+          hasBackground={hasBackground}
+        />
       ) : (
         <div
           className={cn(
