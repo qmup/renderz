@@ -32,6 +32,7 @@ import path from "node:path";
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { and, eq, gte, inArray, sql } from "drizzle-orm";
 import { isPostgresConfigured } from "../src/db/database-config";
+import { saveFcmhubPrograms } from "../src/db/fcmhub-programs-table";
 import { ensurePlayerColorColumns } from "../src/db/player-columns";
 import { ensurePlayerListIndexes } from "../src/db/player-list-indexes";
 import { ensurePlayerSearchIndex } from "../src/db/player-search";
@@ -338,7 +339,7 @@ async function syncLatestFromFcmhub(
   headOnly: boolean,
   manuallyEditedIds: ReadonlySet<string>,
   skillTreeTemplates: SkillTreeTemplates,
-  uploadPlayerIds: (ids: readonly string[]) => Promise<void>,
+  uploadPlayerIds: (ids: readonly string[], replacePlayerArt?: boolean) => Promise<void>,
 ): Promise<{ inserted: number; updated: number; upsertedIds: string[] }> {
   const db = getPostgresDb();
   const catalog = getPlayerCatalog();
@@ -369,7 +370,10 @@ async function syncLatestFromFcmhub(
     );
 
     if (batch.insertedIds.length > 0) {
-      await uploadPlayerIds(batch.insertedIds);
+      await uploadPlayerIds(batch.insertedIds, false);
+    }
+    if (batch.replacedArtIds.length > 0) {
+      await uploadPlayerIds(batch.replacedArtIds, true);
     }
     if (batch.inserted + batch.updated > 0) {
       consecutiveUnchangedPages = 0;
@@ -391,7 +395,7 @@ async function syncProgramsFromFcmhub(
   headOnly: boolean,
   manuallyEditedIds: ReadonlySet<string>,
   skillTreeTemplates: SkillTreeTemplates,
-  uploadPlayerIds: (ids: readonly string[]) => Promise<void>,
+  uploadPlayerIds: (ids: readonly string[], replacePlayerArt?: boolean) => Promise<void>,
   logoUrlsBySlug: Map<string, string>,
 ): Promise<{ inserted: number; updated: number; upsertedIds: string[] }> {
   const db = getPostgresDb();
@@ -491,7 +495,10 @@ async function syncProgramsFromFcmhub(
         upsertedIds.push(...batch.upsertedIds);
 
         if (batch.insertedIds.length > 0) {
-          await uploadPlayerIds(batch.insertedIds);
+          await uploadPlayerIds(batch.insertedIds, false);
+        }
+        if (batch.replacedArtIds.length > 0) {
+          await uploadPlayerIds(batch.replacedArtIds, true);
         }
         if (batch.inserted + batch.updated > 0) {
           unchangedStreak = 0;
@@ -603,8 +610,11 @@ async function main() {
       uploadTotals.uploaded += images.uploaded;
       uploadTotals.requiredFailed += images.requiredFailed;
     };
-  const uploadPlayerIds = async (ids: readonly string[]) => {
-    const images = await uploadPlayersAssets(ids, bucket, false);
+  const uploadPlayerIds = async (
+    ids: readonly string[],
+    replacePlayerArt = false,
+  ) => {
+    const images = await uploadPlayersAssets(ids, bucket, replacePlayerArt);
     uploadTotals.uploaded += images.uploaded;
     uploadTotals.requiredFailed += images.requiredFailed;
   };
@@ -645,15 +655,16 @@ async function main() {
   let fcmhubTiles: FcmhubProgramTile[] = [];
   const logoUrlsBySlug = new Map<string, string>();
   try {
-    fcmhubTiles = await fcmhub.listPrograms({ maxPages: headOnly ? 2 : 6 });
+    fcmhubTiles = await fcmhub.listPrograms({ maxPages: 10 });
     for (const tile of fcmhubTiles) {
       const slug = programLogoSlug(tile.programId);
       if (slug && tile.logoUrl && !logoUrlsBySlug.has(slug)) {
         logoUrlsBySlug.set(slug, tile.logoUrl);
       }
     }
+    const savedPrograms = await saveFcmhubPrograms(db, fcmhubTiles, startedAt);
     console.log(
-      `fcmhub programs discovered=${fcmhubTiles.length} logos=${logoUrlsBySlug.size}`,
+      `fcmhub programs discovered=${fcmhubTiles.length} saved=${savedPrograms} logos=${logoUrlsBySlug.size}`,
     );
   } catch (error) {
     console.error(`fcmhub programs discovery failed: ${describeError(error)}`);

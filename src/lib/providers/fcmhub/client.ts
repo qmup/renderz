@@ -7,9 +7,9 @@ import {
   type FcmhubProgramTile,
 } from "@/lib/providers/fcmhub/player-parser";
 
-const DEFAULT_TIMEOUT_MS = 12_000;
-const DEFAULT_MIN_INTERVAL_MS = 450;
-const MAX_ATTEMPTS = 3;
+const DEFAULT_TIMEOUT_MS = 18_000;
+const DEFAULT_MIN_INTERVAL_MS = 1_200;
+const MAX_ATTEMPTS = 6;
 
 const FCMHUB_HEADERS = {
   "User-Agent":
@@ -21,28 +21,36 @@ const FCMHUB_HEADERS = {
 
 export class FcmhubClient {
   private lastRequestAt = 0;
+  private currentIntervalMs: number;
+  private cleanStreak = 0;
 
   constructor(
     private readonly options: {
       minIntervalMs?: number;
       timeoutMs?: number;
+      maxAttempts?: number;
     } = {},
-  ) {}
+  ) {
+    this.currentIntervalMs = options.minIntervalMs ?? DEFAULT_MIN_INTERVAL_MS;
+  }
 
   private async throttle(): Promise<void> {
-    const minInterval = this.options.minIntervalMs ?? DEFAULT_MIN_INTERVAL_MS;
     const elapsed = Date.now() - this.lastRequestAt;
-    if (elapsed < minInterval) {
-      await new Promise((resolve) => setTimeout(resolve, minInterval - elapsed));
+    if (elapsed < this.currentIntervalMs) {
+      await new Promise((resolve) =>
+        setTimeout(resolve, this.currentIntervalMs - elapsed),
+      );
     }
     this.lastRequestAt = Date.now();
   }
 
   async getText(url: string): Promise<string> {
     const timeoutMs = this.options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    const maxAttempts = this.options.maxAttempts ?? MAX_ATTEMPTS;
+    const baseIntervalMs = this.options.minIntervalMs ?? DEFAULT_MIN_INTERVAL_MS;
     let lastError: unknown;
 
-    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
       await this.throttle();
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -53,7 +61,27 @@ export class FcmhubClient {
           cache: "no-store",
           signal: controller.signal,
         });
-        if (response.status === 429 || response.status >= 500) {
+        if (response.status === 429) {
+          const retryAfterRaw = response.headers.get("retry-after");
+          const retryAfterSec = retryAfterRaw ? Number(retryAfterRaw) : NaN;
+          const retryAfterMs =
+            Number.isFinite(retryAfterSec) && retryAfterSec > 0
+              ? Math.ceil(retryAfterSec) * 1_000 + 10_000
+              : 0;
+          const backoffMs = Math.min(600_000, 60_000 * attempt);
+          const waitMs = Math.max(backoffMs, retryAfterMs);
+          this.currentIntervalMs = Math.min(6_000, this.currentIntervalMs + 500);
+          this.cleanStreak = 0;
+          console.warn(
+            `[fcmhub] HTTP 429 for ${url} (attempt ${attempt}/${maxAttempts}, retry-after=${retryAfterRaw ?? "none"}), waiting ${Math.round(waitMs / 1000)}s (nextInterval=${this.currentIntervalMs}ms)`,
+          );
+          if (attempt < maxAttempts) {
+            await new Promise((resolve) => setTimeout(resolve, waitMs));
+            continue;
+          }
+          throw new Error(`FCMHub HTTP 429 for ${url}`);
+        }
+        if (response.status >= 500) {
           throw new Error(`FCMHub HTTP ${response.status} for ${url}`);
         }
         if (!response.ok) {
@@ -61,13 +89,28 @@ export class FcmhubClient {
           (err as { fatal?: boolean }).fatal = true;
           throw err;
         }
+        this.cleanStreak += 1;
+        if (this.cleanStreak >= 30 && this.currentIntervalMs > baseIntervalMs) {
+          this.currentIntervalMs = Math.max(
+            baseIntervalMs,
+            this.currentIntervalMs - 250,
+          );
+          this.cleanStreak = 0;
+        }
         return await response.text();
       } catch (error) {
         lastError = error;
-        if ((error as { fatal?: boolean })?.fatal || attempt === MAX_ATTEMPTS) {
+        const msg = error instanceof Error ? error.message : String(error);
+        if (
+          (error as { fatal?: boolean })?.fatal ||
+          msg.includes("HTTP 429") ||
+          attempt === maxAttempts
+        ) {
           break;
         }
-        await new Promise((resolve) => setTimeout(resolve, attempt * 1_500));
+        await new Promise((resolve) =>
+          setTimeout(resolve, Math.min(30_000, attempt * 2_000)),
+        );
       } finally {
         clearTimeout(timer);
       }

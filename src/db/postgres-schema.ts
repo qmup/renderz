@@ -18,11 +18,7 @@ import type {
   PlayerTrait,
   SkillNode,
 } from "@/lib/domain/player";
-import type {
-  DraftPoolAEntry,
-  DraftPoolBTier,
-  DraftPoolCBucket,
-} from "@/lib/draft/engine";
+import type { DraftPoolAEntry } from "@/lib/draft/types";
 import type { IngestJobKind, IngestJobStatus } from "@/lib/catalog/repository";
 
 export const players = pgTable(
@@ -136,10 +132,7 @@ export const draftPools = pgTable(
     titleVi: text("title_vi").notNull(),
     startsAt: text("starts_at").notNull(),
     endsAt: text("ends_at").notNull(),
-    tradeablePct: doublePrecision("tradeable_pct").notNull().default(1),
     poolA: jsonb("pool_a").$type<DraftPoolAEntry[]>().notNull().default([]),
-    poolB: jsonb("pool_b").$type<DraftPoolBTier[]>().notNull().default([]),
-    poolC: jsonb("pool_c").$type<DraftPoolCBucket[]>().notNull().default([]),
     firstSeenAt: bigint("first_seen_at", { mode: "number" }).notNull(),
     syncedAt: bigint("synced_at", { mode: "number" }).notNull(),
   },
@@ -158,6 +151,19 @@ export const draftPoolsSyncMeta = pgTable("draft_pools_sync_meta", {
   endedCount: integer("ended_count").notNull().default(0),
   lastError: text("last_error"),
 });
+
+export const fcmhubPrograms = pgTable(
+  "fcmhub_programs",
+  {
+    programId: text("program_id").primaryKey(),
+    slug: text("slug").notNull(),
+    name: text("name").notNull(),
+    logoUrl: text("logo_url"),
+    sortOrder: integer("sort_order").notNull().default(0),
+    syncedAt: bigint("synced_at", { mode: "number" }).notNull(),
+  },
+  (table) => [index("idx_fcmhub_programs_sort_order").on(table.sortOrder)],
+);
 
 export const ingestJobs = pgTable(
   "ingest_jobs",

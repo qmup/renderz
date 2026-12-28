@@ -1,133 +1,549 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type CSSProperties } from "react";
-import { ArrowRight, CalendarClock, Flame, Timer } from "lucide-react";
+import { useMemo, useState, type CSSProperties } from "react";
+import {
+  ArrowRight,
+  CalendarClock,
+  ChevronUp,
+  Crown,
+  Flame,
+  LayoutGrid,
+} from "lucide-react";
 import { PlayerCardArt } from "@/components/players/player-card-art";
 import { usePreferences } from "@/components/providers/preferences-provider";
-import type { HydratedDraftCard } from "@/lib/draft/catalog";
-import { POOL_A_HEADLINE_PCT, POOL_B_BASE_PCT } from "@/lib/draft/engine";
+import {
+  compareDraftsAt,
+  draftStatusAt,
+  isDraftEndingSoonAt,
+  partitionPoolAPlayers,
+  type HydratedDraftCard,
+} from "@/lib/draft/types";
 import { cardDisplayName, type PlayerSummary } from "@/lib/domain/player";
 import { cn } from "@/lib/utils";
 
-const ENDING_SOON_MS = 24 * 60 * 60 * 1000;
-const STEP_DURATIONS_SEC = [2.1, 2.4, 1.9] as const;
+type VisibleDraftStatus = "upcoming" | "active";
+type DraftFilterKey = "all" | VisibleDraftStatus;
 
-function formatPct(value: number, locale: string): string {
-  return `${new Intl.NumberFormat(locale === "vi" ? "vi-VN" : "en-US", {
-    maximumFractionDigits: 2,
-  }).format(value)}%`;
-}
+const VN_TIMEZONE = "Asia/Ho_Chi_Minh";
 
-function formatDuration(diffMs: number, locale: string): string {
-  const totalMinutes = Math.max(1, Math.floor(diffMs / 60_000));
-  const days = Math.floor(totalMinutes / (60 * 24));
-  const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
-  const minutes = totalMinutes % 60;
+const VI_WEEKDAY_BY_SHORT: Record<string, string> = {
+  Sun: "Chủ Nhật",
+  Mon: "Thứ Hai",
+  Tue: "Thứ Ba",
+  Wed: "Thứ Tư",
+  Thu: "Thứ Năm",
+  Fri: "Thứ Sáu",
+  Sat: "Thứ Bảy",
+};
+
+function formatScheduleEndpoint(iso: string, locale: string): string | null {
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) {
+    return null;
+  }
+
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: VN_TIMEZONE,
+    weekday: "short",
+    day: "2-digit",
+    month: "2-digit",
+  }).formatToParts(parsed);
+
+  const weekdayShort = parts.find((p) => p.type === "weekday")?.value ?? "";
+  const day = parts.find((p) => p.type === "day")?.value ?? "";
+  const month = parts.find((p) => p.type === "month")?.value ?? "";
 
   if (locale === "vi") {
-    if (days > 0) return `${days} ngày ${hours} giờ`;
-    if (hours > 0) return `${hours} giờ ${minutes} phút`;
-    return `${minutes} phút`;
+    const weekdayVi = VI_WEEKDAY_BY_SHORT[weekdayShort] ?? weekdayShort;
+    return `${weekdayVi}, ${day}/${month}`;
   }
-  if (days > 0) return `${days}d ${hours}h`;
-  if (hours > 0) return `${hours}h ${minutes}m`;
-  return `${minutes}m`;
+
+  const enDate = new Intl.DateTimeFormat("en-US", {
+    timeZone: VN_TIMEZONE,
+    month: "short",
+    day: "2-digit",
+  }).format(parsed);
+
+  return `${weekdayShort}, ${enDate}`;
 }
 
-/**
- * Arrange Pool A cards into 4..8 slots so slot 2 starts as the headline center card,
- * flanked by slot 1 (left) and slot 3 (right). 3-card drafts duplicate to 6 slots for a
- * seamless conveyor wrap without visible duplicates at dwell.
- */
-function buildFanDeck(players: readonly PlayerSummary[]): PlayerSummary[] {
-  if (players.length < 3) {
-    return [...players];
+function formatOvrRange(players: readonly PlayerSummary[]): string {
+  if (players.length === 0) return "";
+  let min = players[0]!.rating;
+  let max = players[0]!.rating;
+  for (const p of players) {
+    if (p.rating < min) min = p.rating;
+    if (p.rating > max) max = p.rating;
   }
-  if (players.length === 3) {
-    const [p0, p1, p2] = players;
-    return [p2!, p1!, p0!, p2!, p1!, p0!];
-  }
-  const capped = players.slice(0, 8);
-  const last = capped[capped.length - 1]!;
-  return [last, capped[1]!, capped[0]!, capped[2]!, ...capped.slice(3, -1)];
+  return min === max ? `${max} OVR` : `${min}–${max} OVR`;
 }
 
-function DraftTopCardsFan({
+function DraftScheduleBanner({
+  startsAt,
+  endsAt,
+  isUpcoming,
+  isEndingSoon,
+}: {
+  startsAt: string;
+  endsAt: string;
+  isUpcoming: boolean;
+  isEndingSoon: boolean;
+}) {
+  const { locale, m } = usePreferences();
+  const start = formatScheduleEndpoint(startsAt, locale);
+  const end = formatScheduleEndpoint(endsAt, locale);
+  if (!start || !end) {
+    return null;
+  }
+
+  return (
+    <div
+      className={cn(
+        "grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-xl border px-3 py-2 sm:px-3.5 sm:py-2.5",
+        isUpcoming
+          ? "border-sky-500/40 bg-sky-500/[0.09] dark:border-sky-400/35 dark:bg-sky-400/[0.11]"
+          : isEndingSoon
+            ? "border-rose-500/45 bg-rose-500/[0.09] dark:border-rose-400/40 dark:bg-rose-500/[0.13]"
+            : "border-emerald-500/35 bg-emerald-500/[0.09] dark:border-emerald-400/30 dark:bg-emerald-500/[0.11]",
+      )}
+    >
+      {/* Start Date */}
+      <div className="flex min-w-0 flex-col">
+        <span
+          className={cn(
+            "text-[10px] leading-tight font-bold tracking-wider uppercase",
+            isUpcoming
+              ? "text-sky-700/90 dark:text-sky-300/90"
+              : isEndingSoon
+                ? "text-rose-700/90 dark:text-rose-300/90"
+                : "text-emerald-700/90 dark:text-emerald-300/90",
+          )}
+        >
+          {m.draftStartsAtLabel}
+        </span>
+        <span className="text-foreground mt-0.5 text-[13.5px] leading-snug font-extrabold tracking-tight whitespace-nowrap tabular-nums sm:text-[15px]">
+          {start}
+        </span>
+      </div>
+
+      {/* Connector Arrow */}
+      <span
+        aria-hidden
+        className={cn(
+          "flex size-6 shrink-0 items-center justify-center rounded-full border",
+          isUpcoming
+            ? "border-sky-500/35 bg-sky-500/12 text-sky-700 dark:border-sky-400/30 dark:bg-sky-400/15 dark:text-sky-300"
+            : isEndingSoon
+              ? "border-rose-500/35 bg-rose-500/12 text-rose-700 dark:border-rose-400/35 dark:bg-rose-500/18 dark:text-rose-300"
+              : "border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-500/15 dark:text-emerald-300",
+        )}
+      >
+        <ArrowRight className="size-3.5" />
+      </span>
+
+      {/* End Date */}
+      <div className="flex min-w-0 flex-col items-end text-right">
+        <span
+          className={cn(
+            "text-[10px] leading-tight font-bold tracking-wider uppercase",
+            isUpcoming
+              ? "text-sky-700/90 dark:text-sky-300/90"
+              : isEndingSoon
+                ? "text-rose-700/90 dark:text-rose-300/90"
+                : "text-emerald-700/90 dark:text-emerald-300/90",
+          )}
+        >
+          {m.draftEndsAtLabel}
+        </span>
+        <span className="text-foreground mt-0.5 text-[13.5px] leading-snug font-extrabold tracking-tight whitespace-nowrap tabular-nums sm:text-[15px]">
+          {end}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function HeadlinePoolAStage({
   players,
-  draftIndex,
+  headlineOvr,
+  priorityCard,
 }: {
   players: readonly PlayerSummary[];
-  draftIndex: number;
+  headlineOvr: number;
+  priorityCard: boolean;
 }) {
+  const { m } = usePreferences();
+  const count = players.length;
+  const artSize = count === 1 ? 160 : count === 2 ? 140 : count === 3 ? 130 : 120;
+
+  return (
+    <div className="relative flex flex-col items-center gap-2.5 overflow-hidden rounded-2xl border border-amber-500/30 bg-gradient-to-b from-amber-500/[0.11] via-amber-500/[0.03] to-emerald-500/[0.06] px-2.5 py-3 sm:gap-3 sm:px-4 sm:py-4 dark:border-amber-400/25 dark:from-amber-400/[0.13] dark:via-amber-400/[0.03] dark:to-emerald-500/[0.06]">
+      {/* Breathing golden spotlight aura */}
+      <div
+        aria-hidden
+        className="draft-hero-halo pointer-events-none absolute top-1/2 left-1/2 h-40 w-64 rounded-full bg-amber-400/25 blur-3xl dark:bg-amber-400/22"
+      />
+
+      {/* Glowing podium ring at bottom */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute bottom-2 left-1/2 h-3 w-44 -translate-x-1/2 rounded-full bg-gradient-to-r from-transparent via-amber-400/40 to-transparent blur-sm"
+      />
+
+      {/* Spotlight header pill */}
+      <span className="relative z-10 inline-flex items-center gap-1.5 rounded-full border border-amber-500/45 bg-amber-500/15 px-2.5 py-0.5 text-[10.5px] font-bold tracking-[0.1em] text-amber-800 uppercase shadow-2xs dark:border-amber-400/40 dark:bg-amber-400/15 dark:text-amber-200">
+        <Crown className="size-3 shrink-0 text-amber-600 dark:text-amber-300" aria-hidden />
+        <span className="tabular-nums">{m.draftHeadlineBadge(headlineOvr)}</span>
+      </span>
+
+      {/* Always-visible Headline Card(s) */}
+      <div
+        className={cn(
+          "relative z-10 w-full",
+          count === 1 && "flex justify-center",
+          count === 2 && "flex items-end justify-center gap-3 sm:gap-6",
+          count === 3 &&
+            "mx-auto grid max-w-[336px] grid-cols-3 items-end justify-items-center gap-1.5 sm:max-w-[436px] sm:gap-3.5",
+          count >= 4 && "flex flex-wrap items-end justify-center gap-2 sm:gap-4",
+        )}
+      >
+        {players.map((player, idx) => {
+          const displayName = cardDisplayName(player);
+          const isCenterTrio = count === 3 && idx === 1;
+          const floatDelaySec = Number((idx * 0.55).toFixed(2));
+          const sheenDelaySec = Number((0.35 + idx * 0.85).toFixed(2));
+
+          return (
+            <div
+              key={player.id}
+              className={cn(
+                "flex flex-col items-center",
+                count === 1 && "w-[136px] sm:w-[158px]",
+                count === 2 && "w-[116px] sm:w-[138px]",
+                count === 3 && "w-full max-w-[102px] sm:max-w-[132px]",
+                count >= 4 && "w-[94px] sm:w-[120px]",
+                isCenterTrio && "-translate-y-1 sm:-translate-y-1.5",
+              )}
+            >
+              <Link
+                href={`/players/${player.id}`}
+                style={
+                  {
+                    "--hero-delay": `${floatDelaySec}s`,
+                    "--sheen-delay": `${sheenDelaySec}s`,
+                  } as CSSProperties
+                }
+                className="draft-hero-float group/hero flex w-full flex-col items-center gap-1.5 focus-visible:outline-none"
+              >
+                <div className="relative w-full drop-shadow-[0_12px_20px_rgba(0,0,0,0.22)] transition-transform duration-300 ease-out group-hover/hero:-translate-y-1 group-hover/hero:scale-[1.06] group-hover/hero:drop-shadow-[0_16px_26px_rgba(245,158,11,0.34)] group-focus-visible/hero:scale-[1.06] dark:drop-shadow-[0_14px_24px_rgba(0,0,0,0.55)]">
+                  <PlayerCardArt
+                    id={player.id}
+                    kinds={player.availableImageKinds}
+                    rating={player.rating}
+                    position={player.position}
+                    auctionable={player.auctionable}
+                    displayName={displayName}
+                    playStyles={player.playStyles}
+                    nameColor={player.nameColor}
+                    ratingColor={player.ratingColor}
+                    positionColor={player.positionColor}
+                    size={artSize}
+                    priority={priorityCard && idx < 2}
+                  />
+                  {/* Clipped holographic foil shimmer */}
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute inset-[8%] overflow-hidden rounded-xl"
+                  >
+                    <span className="draft-hero-sheen absolute -inset-4 block" />
+                  </span>
+                </div>
+
+                <div className="flex max-w-full items-center gap-1 rounded-full border border-amber-500/30 bg-background/85 px-2 py-0.5 text-[10.5px] font-semibold shadow-2xs backdrop-blur-xs transition-colors group-hover/hero:border-amber-500/70 group-hover/hero:text-amber-700 dark:border-amber-400/25 dark:bg-zinc-900/85 dark:group-hover/hero:border-amber-400/70 dark:group-hover/hero:text-amber-300">
+                  <span className="truncate">{displayName}</span>
+                  {player.position ? (
+                    <span className="text-muted-foreground shrink-0 text-[9.5px] font-bold uppercase">
+                      · {player.position}
+                    </span>
+                  ) : null}
+                </div>
+              </Link>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function SubCardItem({
+  player,
+  className,
+  style,
+}: {
+  player: PlayerSummary;
+  className?: string;
+  style?: CSSProperties;
+}) {
+  const displayName = cardDisplayName(player);
+  return (
+    <Link
+      href={`/players/${player.id}`}
+      style={style}
+      className={cn(
+        "group/sub flex shrink-0 flex-col items-center gap-1 rounded-xl p-1 text-center opacity-88 transition duration-200 hover:-translate-y-0.5 hover:scale-[1.05] hover:bg-background/70 hover:opacity-100 focus-visible:opacity-100 dark:hover:bg-white/[0.06]",
+        className,
+      )}
+    >
+      <div className="w-full drop-shadow-[0_6px_10px_rgba(0,0,0,0.16)]">
+        <PlayerCardArt
+          id={player.id}
+          kinds={player.availableImageKinds}
+          rating={player.rating}
+          position={player.position}
+          auctionable={player.auctionable}
+          displayName={displayName}
+          playStyles={player.playStyles}
+          nameColor={player.nameColor}
+          ratingColor={player.ratingColor}
+          positionColor={player.positionColor}
+          size={92}
+        />
+      </div>
+      <span className="w-full truncate text-[10.5px] leading-tight font-semibold">
+        {displayName}
+      </span>
+      <span className="text-muted-foreground text-[9.5px] leading-none font-medium tabular-nums">
+        {player.position ? `${player.position} · ` : ""}
+        {player.rating}
+      </span>
+    </Link>
+  );
+}
+
+function SubPoolAShelf({
+  players,
+}: {
+  players: readonly PlayerSummary[];
+}) {
+  const { m } = usePreferences();
+  const [expanded, setExpanded] = useState(false);
+
   if (players.length === 0) {
     return null;
   }
 
-  if (players.length < 3) {
-    return (
-      <div className="relative flex h-[146px] items-center justify-center gap-2 sm:h-[156px]">
-        {players.map((player, idx) => (
-          <div key={player.id} className="w-[104px] sm:w-[112px]">
-            <PlayerCardArt
-              id={player.id}
-              kinds={player.availableImageKinds}
-              rating={player.rating}
-              position={player.position}
-              auctionable={player.auctionable}
-              displayName={cardDisplayName(player)}
-              playStyles={player.playStyles}
-              nameColor={player.nameColor}
-              ratingColor={player.ratingColor}
-              positionColor={player.positionColor}
-              size={118}
-              priority={draftIndex < 3 && idx === 0}
-            />
-          </div>
-        ))}
-      </div>
-    );
-  }
-
-  const deck = buildFanDeck(players);
-  const slotCount = deck.length;
-  const stepSec = STEP_DURATIONS_SEC[draftIndex % STEP_DURATIONS_SEC.length]!;
-  const dealSec = Number((slotCount * stepSec).toFixed(2));
+  const ovrRange = formatOvrRange(players);
+  const canMarquee = players.length >= 2;
+  const marqueeDurationSec = Number(Math.max(10, players.length * 4.6).toFixed(1));
 
   return (
-    <div
-      className="draft-fan"
-      data-slots={slotCount}
-      style={{ "--draft-deal": `${dealSec}s` } as CSSProperties}
-      aria-hidden
-    >
-      {deck.map((player, slotIdx) => {
-        const delaySec = Number((-(dealSec * slotIdx) / slotCount).toFixed(3));
-        return (
-          <div
-            key={`${player.id}-${slotIdx}`}
-            className="draft-fan-card"
-            data-slot={slotIdx}
-            style={{ "--draft-delay": `${delaySec}s` } as CSSProperties}
+    <div className="flex flex-col gap-2 rounded-xl border border-border/80 bg-muted/35 p-2.5 sm:gap-2.5 sm:p-3 dark:border-white/10 dark:bg-white/[0.03]">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-1.5 text-[11px]">
+          <span className="text-muted-foreground font-bold tracking-wider uppercase">
+            {m.draftSubPoolALabel}
+          </span>
+          <span className="rounded-md border border-border/80 bg-background/80 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums dark:bg-zinc-900/75">
+            {ovrRange}
+          </span>
+        </div>
+
+        {canMarquee ? (
+          <button
+            type="button"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((prev) => !prev)}
+            className="inline-flex min-h-7 shrink-0 items-center gap-1 rounded-lg border border-border/85 bg-background/90 px-2.5 py-1 text-[11px] font-semibold text-foreground shadow-2xs transition hover:border-amber-500/50 hover:bg-amber-500/10 active:scale-[0.98] dark:bg-zinc-900/85 dark:hover:border-amber-400/50 dark:hover:bg-amber-400/12"
           >
-            <PlayerCardArt
-              id={player.id}
-              kinds={player.availableImageKinds}
-              rating={player.rating}
-              position={player.position}
-              auctionable={player.auctionable}
-              displayName={cardDisplayName(player)}
-              playStyles={player.playStyles}
-              nameColor={player.nameColor}
-              ratingColor={player.ratingColor}
-              positionColor={player.positionColor}
-              size={118}
-              priority={draftIndex < 3 && slotIdx === 2}
+            {expanded ? (
+              <>
+                <ChevronUp className="size-3.5 shrink-0" aria-hidden />
+                <span>{m.draftShowMarquee}</span>
+              </>
+            ) : (
+              <>
+                <LayoutGrid className="size-3 shrink-0" aria-hidden />
+                <span>{m.draftShowAll}</span>
+              </>
+            )}
+          </button>
+        ) : null}
+      </div>
+
+      {!canMarquee ? (
+        <div className="flex justify-center">
+          <SubCardItem player={players[0]!} className="w-[84px] sm:w-[92px]" />
+        </div>
+      ) : expanded ? (
+        <div className="flex flex-wrap justify-center gap-2 pt-0.5 sm:gap-2.5">
+          {players.map((player, idx) => (
+            <SubCardItem
+              key={player.id}
+              player={player}
+              className="draft-expand-card w-[82px] sm:w-[92px]"
+              style={{ "--expand-delay": `${idx * 35}ms` } as CSSProperties}
             />
+          ))}
+        </div>
+      ) : (
+        <div
+          className="draft-marquee-viewport mx-auto w-full overflow-hidden py-0.5"
+          style={
+            {
+              "--sub-count": players.length,
+              "--marquee-dur": `${marqueeDurationSec}s`,
+            } as CSSProperties
+          }
+        >
+          <div className="draft-marquee-track flex w-max items-start">
+            <div className="flex shrink-0 items-start">
+              {players.map((player) => (
+                <SubCardItem
+                  key={player.id}
+                  player={player}
+                  className="mr-2.5 w-[84px] sm:mr-3 sm:w-[92px]"
+                />
+              ))}
+            </div>
+            <div className="draft-marquee-clone flex shrink-0 items-start" aria-hidden>
+              {players.map((player) => (
+                <SubCardItem
+                  key={`clone-${player.id}`}
+                  player={player}
+                  className="mr-2.5 w-[84px] sm:mr-3 sm:w-[92px]"
+                />
+              ))}
+            </div>
           </div>
-        );
-      })}
+        </div>
+      )}
     </div>
+  );
+}
+
+type EnrichedDraftItem = {
+  draft: HydratedDraftCard;
+  status: VisibleDraftStatus;
+  isEndingSoon: boolean;
+  headlinePlayers: PlayerSummary[];
+  subPlayers: PlayerSummary[];
+  headlineOvr: number | null;
+};
+
+function DraftShowcaseCard({
+  item,
+  priorityCard,
+}: {
+  item: EnrichedDraftItem;
+  priorityCard: boolean;
+}) {
+  const { locale, m } = usePreferences();
+  const {
+    draft,
+    status,
+    isEndingSoon,
+    headlinePlayers,
+    subPlayers,
+    headlineOvr,
+  } = item;
+
+  const isUpcoming = status === "upcoming";
+  const title = locale === "vi" ? draft.titleVi : draft.titleEn;
+  const spanWide = headlinePlayers.length >= 4;
+
+  return (
+    <article
+      id={draft.slug}
+      className={cn(
+        "relative flex scroll-mt-20 flex-col justify-between gap-3 overflow-hidden rounded-2xl border p-3.5 pt-4.5 sm:gap-3.5 sm:p-5 sm:pt-5.5",
+        spanWide && "lg:col-span-2",
+        isUpcoming
+          ? "border-dashed border-sky-500/45 bg-gradient-to-b from-sky-500/[0.06] via-card to-card dark:border-sky-400/35 dark:from-sky-400/[0.08] dark:via-card dark:to-card"
+          : isEndingSoon
+            ? "border-rose-500/45 bg-card shadow-xs ring-1 ring-rose-500/10 dark:border-rose-400/35 dark:ring-rose-400/10"
+            : "border-emerald-500/40 bg-card shadow-xs ring-1 ring-emerald-500/10 dark:border-emerald-400/30 dark:ring-emerald-400/10",
+      )}
+    >
+      {/* Top status accent strip */}
+      <div
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute inset-x-0 top-0 h-1",
+          isUpcoming
+            ? "bg-gradient-to-r from-sky-400/80 via-indigo-400/80 to-sky-400/80"
+            : isEndingSoon
+              ? "bg-gradient-to-r from-rose-500 via-amber-500 to-rose-500"
+              : "bg-gradient-to-r from-emerald-400 via-teal-400 to-emerald-500",
+        )}
+      />
+
+      {/* Header: Status Badges + Title + Dedicated Start/End Schedule Banner */}
+      <div className="flex flex-col gap-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {isUpcoming ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-500/40 bg-sky-500/12 px-2.5 py-0.5 text-[11px] font-bold tracking-[0.07em] text-sky-700 uppercase dark:border-sky-400/35 dark:bg-sky-400/15 dark:text-sky-300">
+                <CalendarClock className="size-3 shrink-0" aria-hidden />
+                <span>{m.draftStatusUpcoming}</span>
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-2.5 py-0.5 text-[11px] font-bold tracking-[0.07em] text-white uppercase shadow-2xs shadow-emerald-600/25 dark:bg-emerald-500 dark:text-zinc-950">
+                <span className="relative flex size-1.5" aria-hidden>
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white/85 opacity-80 dark:bg-zinc-950/65" />
+                  <span className="relative inline-flex size-1.5 rounded-full bg-white dark:bg-zinc-950" />
+                </span>
+                <span>{m.draftStatusActive}</span>
+              </span>
+            )}
+
+            {isEndingSoon ? (
+              <span className="inline-flex items-center gap-1 rounded-full border border-rose-500/45 bg-rose-500/15 px-2 py-0.5 text-[10.5px] font-bold tracking-wider text-rose-700 uppercase dark:border-rose-400/40 dark:bg-rose-500/18 dark:text-rose-200">
+                <Flame className="size-2.5 shrink-0" aria-hidden />
+                <span>{m.draftEndingSoonBadge}</span>
+              </span>
+            ) : null}
+          </div>
+
+          {draft.programLogo ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={draft.programLogo}
+              alt=""
+              className="h-6 w-auto shrink-0 object-contain sm:h-7"
+            />
+          ) : null}
+        </div>
+
+        <h3 className="font-heading text-[17px] leading-tight font-bold tracking-tight uppercase sm:text-xl">
+          {title}
+        </h3>
+
+        <DraftScheduleBanner
+          startsAt={draft.startsAt}
+          endsAt={draft.endsAt}
+          isUpcoming={isUpcoming}
+          isEndingSoon={isEndingSoon}
+        />
+      </div>
+
+      {/* Pool A Cards Display */}
+      {headlinePlayers.length > 0 && headlineOvr !== null ? (
+        <div className="flex flex-col gap-2.5 sm:gap-3">
+          <HeadlinePoolAStage
+            players={headlinePlayers}
+            headlineOvr={headlineOvr}
+            priorityCard={priorityCard}
+          />
+          <SubPoolAShelf players={subPlayers} />
+        </div>
+      ) : (
+        <div className="flex min-h-[128px] items-center justify-center rounded-xl border border-dashed px-4 py-6 text-center">
+          <p className="text-muted-foreground text-xs">{m.draftPendingCards}</p>
+        </div>
+      )}
+    </article>
   );
 }
 
@@ -138,260 +554,202 @@ export function DraftIndexGrid({
   drafts: readonly HydratedDraftCard[];
   nowMs: number;
 }) {
-  const { locale, m } = usePreferences();
-  const [liveNowMs, setLiveNowMs] = useState(nowMs);
+  const { m } = usePreferences();
+  const [filter, setFilter] = useState<DraftFilterKey>("all");
 
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setLiveNowMs(Date.now());
-    }, 30_000);
-    return () => window.clearInterval(timer);
-  }, []);
+  const enrichedDrafts = useMemo<EnrichedDraftItem[]>(() => {
+    const nonEnded = drafts.filter(
+      (draft) => draftStatusAt(draft, nowMs) !== "ended",
+    );
+    const sorted = [...nonEnded].sort((a, b) => compareDraftsAt(a, b, nowMs));
+    return sorted.map((draft) => {
+      const status =
+        draftStatusAt(draft, nowMs) === "upcoming" ? "upcoming" : "active";
+      const isEndingSoon = isDraftEndingSoonAt(draft, nowMs);
+      const partitioned = partitionPoolAPlayers(draft.poolAPlayers);
 
-  const activeCount = drafts.filter(
-    (d) => liveNowMs >= Date.parse(d.startsAt) && liveNowMs < Date.parse(d.endsAt),
-  ).length;
-  const upcomingCount = drafts.filter(
-    (d) => liveNowMs < Date.parse(d.startsAt),
-  ).length;
+      return {
+        draft,
+        status,
+        isEndingSoon,
+        ...partitioned,
+      };
+    });
+  }, [drafts, nowMs]);
+
+  const sections = useMemo(() => {
+    const upcoming: EnrichedDraftItem[] = [];
+    const active: EnrichedDraftItem[] = [];
+    for (const item of enrichedDrafts) {
+      if (item.status === "upcoming") upcoming.push(item);
+      else active.push(item);
+    }
+    return { upcoming, active };
+  }, [enrichedDrafts]);
+
+  const visibleSections = useMemo(() => {
+    const defs: Array<{
+      key: VisibleDraftStatus;
+      label: string;
+      items: EnrichedDraftItem[];
+    }> = [
+      {
+        key: "upcoming",
+        label: m.draftStatusUpcoming,
+        items: sections.upcoming,
+      },
+      {
+        key: "active",
+        label: m.draftStatusActive,
+        items: sections.active,
+      },
+    ];
+    if (filter === "all") {
+      return defs.filter((sec) => sec.items.length > 0);
+    }
+    return defs.filter((sec) => sec.key === filter && sec.items.length > 0);
+  }, [filter, m.draftStatusActive, m.draftStatusUpcoming, sections]);
+
+  let renderedIndex = 0;
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-6 sm:gap-6 sm:py-8">
-      {/* Page Header */}
+    <main className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-3.5 py-4 sm:gap-6 sm:px-4 sm:py-8">
+      {/* Page Header & Mobile-First Status Tabs (Upcoming -> Active) */}
       <header className="flex flex-col gap-3">
         <div>
           <h1 className="font-heading text-2xl font-bold tracking-tight uppercase sm:text-3xl">
             {m.draftIndexTitle}
           </h1>
-          <p className="text-muted-foreground mt-1 max-w-2xl text-sm">
+          <p className="text-muted-foreground mt-0.5 max-w-2xl text-xs sm:mt-1 sm:text-sm">
             {m.draftIndexSubtitle}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-          <span className="inline-flex items-center gap-2 rounded-full border border-emerald-500/40 bg-emerald-500/12 px-3 py-1 text-emerald-700 dark:border-emerald-400/35 dark:bg-emerald-400/15 dark:text-emerald-300">
-            <span className="relative flex size-2" aria-hidden>
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
-              <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
-            </span>
-            <span className="tabular-nums">{m.draftActiveCount(activeCount)}</span>
-          </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-sky-500/45 bg-sky-500/10 px-3 py-1 text-sky-700 dark:border-sky-400/35 dark:bg-sky-400/12 dark:text-sky-300">
-            <CalendarClock className="size-3.5 shrink-0" aria-hidden />
-            <span className="tabular-nums">{m.draftUpcomingCount(upcomingCount)}</span>
-          </span>
-        </div>
+        {enrichedDrafts.length > 0 ? (
+          <div
+            role="tablist"
+            aria-label={m.draftIndexTitle}
+            className="flex flex-wrap items-center gap-1.5 text-xs font-semibold"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={filter === "all"}
+              onClick={() => setFilter("all")}
+              className={cn(
+                "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 tabular-nums transition sm:h-8.5",
+                filter === "all"
+                  ? "border-foreground/30 bg-foreground text-background shadow-xs"
+                  : "border-border bg-card text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <span>{m.draftFilterAll(enrichedDrafts.length)}</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={filter === "upcoming"}
+              onClick={() => setFilter("upcoming")}
+              className={cn(
+                "inline-flex h-8 items-center gap-1.5 rounded-full border border-dashed px-3 tabular-nums transition sm:h-8.5",
+                filter === "upcoming"
+                  ? "border-sky-500/70 bg-sky-500/18 text-sky-800 shadow-xs dark:border-sky-400/65 dark:bg-sky-400/20 dark:text-sky-200"
+                  : "border-sky-500/45 bg-sky-500/10 text-sky-700 hover:bg-sky-500/16 dark:border-sky-400/35 dark:bg-sky-400/12 dark:text-sky-300",
+              )}
+            >
+              <CalendarClock className="size-3.5 shrink-0" aria-hidden />
+              <span>{m.draftFilterUpcoming(sections.upcoming.length)}</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={filter === "active"}
+              onClick={() => setFilter("active")}
+              className={cn(
+                "inline-flex h-8 items-center gap-2 rounded-full border px-3 tabular-nums transition sm:h-8.5",
+                filter === "active"
+                  ? "border-emerald-500/60 bg-emerald-500/18 text-emerald-800 shadow-xs dark:border-emerald-400/60 dark:bg-emerald-400/20 dark:text-emerald-200"
+                  : "border-emerald-500/35 bg-emerald-500/8 text-emerald-700 hover:bg-emerald-500/14 dark:border-emerald-400/30 dark:bg-emerald-400/10 dark:text-emerald-300",
+              )}
+            >
+              <span className="relative flex size-2" aria-hidden>
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
+                <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
+              </span>
+              <span>{m.draftFilterActive(sections.active.length)}</span>
+            </button>
+          </div>
+        ) : null}
       </header>
 
-      {/* Unified Grid (Active + Upcoming merged, sorted furthest-future-first) */}
-      {drafts.length === 0 ? (
+      {/* Grouped Draft Sections: Upcoming -> Active */}
+      {enrichedDrafts.length === 0 ? (
         <div className="rounded-2xl border border-dashed px-6 py-12 text-center">
           <p className="text-muted-foreground text-sm">{m.draftEmptyList}</p>
         </div>
+      ) : visibleSections.length === 0 ? (
+        <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed px-6 py-12 text-center">
+          <p className="text-muted-foreground text-sm">{m.draftEmptyFilter}</p>
+          <button
+            type="button"
+            onClick={() => setFilter("all")}
+            className="rounded-full border border-border bg-card px-4 py-1.5 text-xs font-semibold transition hover:bg-muted"
+          >
+            {m.draftResetFilter}
+          </button>
+        </div>
       ) : (
-        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {drafts.map((draft, index) => {
-            const title = locale === "vi" ? draft.titleVi : draft.titleEn;
-            const startMs = Date.parse(draft.startsAt);
-            const endMs = Date.parse(draft.endsAt);
-            const isUpcoming = liveNowMs < startMs;
-            const targetMs = isUpcoming ? startMs : endMs;
-            const diffMs = Math.max(0, targetMs - liveNowMs);
-            const duration = formatDuration(diffMs, locale);
-            const isEndingSoon = !isUpcoming && diffMs <= ENDING_SOON_MS;
-            const totalWindowMs = Math.max(1, endMs - startMs);
-            const remainingPct = isUpcoming
-              ? 0
-              : Math.max(4, Math.min(100, (diffMs / totalWindowMs) * 100));
+        <div className="flex flex-col gap-6 sm:gap-8">
+          {visibleSections.map((section) => (
+            <section
+              key={section.key}
+              aria-labelledby={`draft-section-${section.key}`}
+              className="flex flex-col gap-3 sm:gap-3.5"
+            >
+              <div className="flex items-center gap-2">
+                {section.key === "upcoming" ? (
+                  <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-lg border border-sky-500/35 bg-sky-500/12 text-sky-600 dark:border-sky-400/30 dark:bg-sky-400/15 dark:text-sky-300">
+                    <CalendarClock className="size-3.5" aria-hidden />
+                  </span>
+                ) : (
+                  <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-lg border border-emerald-500/35 bg-emerald-500/12 dark:border-emerald-400/30 dark:bg-emerald-400/15">
+                    <span className="relative flex size-2" aria-hidden>
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
+                      <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
+                    </span>
+                  </span>
+                )}
 
-            return (
-              <li key={draft.slug}>
-                <Link
-                  href={`/drafts/${draft.slug}`}
-                  className={cn(
-                    "draft-card-link group relative flex h-full flex-col justify-between gap-3.5 overflow-hidden rounded-2xl border p-4 pt-5 transition duration-200 hover:-translate-y-0.5 sm:p-5 sm:pt-5.5",
-                    isUpcoming
-                      ? "border-dashed border-sky-500/45 bg-gradient-to-b from-sky-500/[0.06] via-card to-card hover:border-sky-500/80 hover:shadow-md hover:shadow-sky-500/10 dark:border-sky-400/35 dark:from-sky-400/[0.09] dark:via-card dark:to-card dark:hover:border-sky-400/70"
-                      : "border-emerald-500/45 bg-card shadow-xs ring-1 ring-emerald-500/10 hover:border-emerald-500/80 hover:shadow-lg hover:shadow-emerald-500/12 dark:border-emerald-400/35 dark:ring-emerald-400/10 dark:hover:border-emerald-400/75",
-                  )}
+                <h2
+                  id={`draft-section-${section.key}`}
+                  className="font-heading text-sm font-bold tracking-wide uppercase sm:text-lg"
                 >
-                  {/* Top status accent strip */}
-                  <div
-                    aria-hidden
-                    className={cn(
-                      "pointer-events-none absolute inset-x-0 top-0 h-1",
-                      isUpcoming
-                        ? "bg-gradient-to-r from-sky-400/75 via-indigo-400/75 to-sky-400/75"
-                        : "bg-gradient-to-r from-emerald-400 via-teal-400 to-emerald-500",
-                    )}
-                  />
+                  {section.label}
+                </h2>
+                <span className="text-muted-foreground rounded-full border border-border/80 bg-muted/50 px-2 py-0.5 text-[11px] font-semibold tabular-nums">
+                  {section.items.length}
+                </span>
+                <div aria-hidden className="bg-border/70 h-px flex-1" />
+              </div>
 
-                  {/* Ambient glow behind featured cards */}
-                  <div
-                    aria-hidden
-                    className={cn(
-                      "pointer-events-none absolute -top-14 left-1/2 h-44 w-72 -translate-x-1/2 rounded-full blur-3xl transition-opacity group-hover:opacity-100",
-                      isUpcoming
-                        ? "bg-sky-500/14 opacity-70 dark:bg-sky-400/14"
-                        : "bg-emerald-500/18 opacity-80 dark:bg-emerald-400/18",
-                    )}
-                  />
-
-                  {/* Top status row */}
-                  <div className="relative flex items-center justify-between gap-2">
-                    {isUpcoming ? (
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-500/40 bg-sky-500/12 px-2.5 py-1 text-[11px] font-bold tracking-[0.08em] text-sky-700 uppercase dark:border-sky-400/35 dark:bg-sky-400/15 dark:text-sky-300">
-                        <CalendarClock className="size-3 shrink-0" aria-hidden />
-                        <span>{m.draftStatusUpcoming}</span>
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-2.5 py-1 text-[11px] font-bold tracking-[0.08em] text-white uppercase shadow-xs shadow-emerald-600/25 dark:bg-emerald-500 dark:text-zinc-950">
-                        <span className="relative flex size-1.5" aria-hidden>
-                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white/85 opacity-80 dark:bg-zinc-950/65" />
-                          <span className="relative inline-flex size-1.5 rounded-full bg-white dark:bg-zinc-950" />
-                        </span>
-                        <span>{m.draftStatusActive}</span>
-                      </span>
-                    )}
-
-                    <div className="flex items-center gap-1.5">
-                      {draft.isNew ? (
-                        <span className="rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold tracking-wider text-amber-700 uppercase dark:text-amber-300">
-                          {m.draftBadgeNew}
-                        </span>
-                      ) : null}
-                      {draft.programLogo ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={draft.programLogo}
-                          alt=""
-                          className="h-6 w-auto object-contain"
-                        />
-                      ) : null}
-                    </div>
-                  </div>
-
-                  {/* Auto-Gliding Featured Pool A Cards */}
-                  <div className="relative py-1">
-                    <DraftTopCardsFan
-                      players={draft.featuredPlayers}
-                      draftIndex={index}
+              <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2">
+                {section.items.map((item) => {
+                  const isPriority = renderedIndex < 2;
+                  renderedIndex += 1;
+                  return (
+                    <DraftShowcaseCard
+                      key={item.draft.slug}
+                      item={item}
+                      priorityCard={isPriority}
                     />
-                  </div>
-
-                  {/* Title + Odds Pills + Highlighted Timer + CTA */}
-                  <div className="relative flex flex-col gap-3">
-                    <div className="flex flex-col items-center gap-2 text-center">
-                      <h2 className="font-heading text-lg leading-tight font-bold tracking-tight uppercase">
-                        {title}
-                      </h2>
-                      <div className="flex flex-wrap items-center justify-center gap-1.5 text-[10px] font-semibold tracking-wide uppercase tabular-nums">
-                        <span className="rounded-md border border-amber-500/35 bg-amber-500/12 px-2 py-0.5 text-amber-700 dark:text-amber-300">
-                          {m.draftPoolLabel("A")} {formatPct(POOL_A_HEADLINE_PCT, locale)}
-                        </span>
-                        <span className="rounded-md border border-violet-500/35 bg-violet-500/12 px-2 py-0.5 text-violet-700 dark:text-violet-300">
-                          {m.draftPoolLabel("B")} {formatPct(POOL_B_BASE_PCT, locale)}
-                        </span>
-                        <span className="rounded-md border border-emerald-500/35 bg-emerald-500/12 px-2 py-0.5 text-emerald-700 dark:text-emerald-300">
-                          {m.draftTradeableBadge(draft.tradeablePct)}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Highlighted Countdown Block (distinct style for remaining vs upcoming) */}
-                    {isUpcoming ? (
-                      <div className="flex items-center justify-between gap-2 rounded-xl border border-dashed border-sky-500/40 bg-sky-500/[0.08] px-3 py-2 dark:border-sky-400/35 dark:bg-sky-400/10">
-                        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-sky-700 dark:text-sky-300">
-                          <CalendarClock className="size-3.5 shrink-0" aria-hidden />
-                          <span>{m.draftTimeUntilStartLabel}</span>
-                        </span>
-                        <span className="rounded-md bg-sky-500/15 px-2 py-0.5 text-xs font-extrabold tracking-tight text-sky-900 tabular-nums dark:bg-sky-400/20 dark:text-sky-100">
-                          {duration}
-                        </span>
-                      </div>
-                    ) : (
-                      <div
-                        className={cn(
-                          "relative overflow-hidden rounded-xl border px-3 py-2",
-                          isEndingSoon
-                            ? "border-rose-500/45 bg-rose-500/10 dark:border-rose-400/40 dark:bg-rose-500/14"
-                            : "border-emerald-500/35 bg-emerald-500/10 dark:border-emerald-400/30 dark:bg-emerald-500/12",
-                        )}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span
-                            className={cn(
-                              "inline-flex items-center gap-1.5 text-[11px] font-semibold",
-                              isEndingSoon
-                                ? "text-rose-700 dark:text-rose-300"
-                                : "text-emerald-700 dark:text-emerald-300",
-                            )}
-                          >
-                            {isEndingSoon ? (
-                              <Flame className="size-3.5 shrink-0" aria-hidden />
-                            ) : (
-                              <Timer className="size-3.5 shrink-0" aria-hidden />
-                            )}
-                            <span>
-                              {isEndingSoon
-                                ? m.draftEndingSoonBadge
-                                : m.draftTimeRemainingLabel}
-                            </span>
-                          </span>
-                          <span
-                            className={cn(
-                              "rounded-md px-2 py-0.5 text-xs font-extrabold tracking-tight tabular-nums",
-                              isEndingSoon
-                                ? "bg-rose-600/15 text-rose-900 dark:bg-rose-400/20 dark:text-rose-100"
-                                : "bg-emerald-600/15 text-emerald-950 dark:bg-emerald-400/20 dark:text-emerald-100",
-                            )}
-                          >
-                            {duration}
-                          </span>
-                        </div>
-                        {/* Remaining window progress bar */}
-                        <div
-                          aria-hidden
-                          className={cn(
-                            "mt-1.5 h-1 w-full overflow-hidden rounded-full",
-                            isEndingSoon
-                              ? "bg-rose-500/20 dark:bg-rose-400/20"
-                              : "bg-emerald-500/20 dark:bg-emerald-400/20",
-                          )}
-                        >
-                          <div
-                            className={cn(
-                              "h-full rounded-full",
-                              isEndingSoon
-                                ? "bg-gradient-to-r from-rose-500 to-amber-500"
-                                : "bg-gradient-to-r from-emerald-500 to-teal-400",
-                            )}
-                            style={{ width: `${remainingPct}%` }}
-                          />
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Card CTA */}
-                    <div className="flex items-center justify-end">
-                      <span
-                        className={cn(
-                          "inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition",
-                          isUpcoming
-                            ? "border border-sky-500/35 bg-sky-500/10 text-sky-800 group-hover:bg-sky-500/18 dark:border-sky-400/30 dark:bg-sky-400/12 dark:text-sky-200 dark:group-hover:bg-sky-400/20"
-                            : "bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-500 text-zinc-950 shadow-xs group-hover:brightness-105",
-                        )}
-                      >
-                        <span>{m.draftOddsAndSim}</span>
-                        <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
-                      </span>
-                    </div>
-                  </div>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+        </div>
       )}
     </main>
   );

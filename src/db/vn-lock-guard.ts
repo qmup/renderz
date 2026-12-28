@@ -102,11 +102,22 @@ AS $$
 DECLARE
   v_offset integer;
 BEGIN
-  -- 1. Protect VN-locked rows from accidental overwrites by RenderZ sync jobs
-  --    (including older VPS workers that do not filter on vn_locked_at).
-  --    Legitimate admin/CLI override writes change vn_locked_at (new timestamp or NULL on unlock)
-  --    or explicitly set app.allow_vn_locked_write = 'on'.
-  IF OLD.vn_locked_at IS NOT NULL
+  -- 1. Protect VN-locked rows AND native-VN rows belonging to ruled programs
+  --    from accidental overwrites by legacy RenderZ sync workers (including
+  --    older VPS workers that do not know about FCMHub or vn_locked_at).
+  --    Legitimate admin/CLI writes change vn_locked_at (new timestamp or NULL on unlock),
+  --    FCMHub native VN sync sets app.skip_vn_program_rule = 'on' / app.allow_vn_locked_write = 'on',
+  --    and secondary LOOP/skill enrichment sets app.allow_vn_locked_write = 'on'.
+  IF (
+       OLD.vn_locked_at IS NOT NULL
+       OR (
+         OLD.program_id IS NOT NULL
+         AND NEW.program_id IS NOT DISTINCT FROM OLD.program_id
+         AND NEW.event_program_id IS NOT DISTINCT FROM OLD.event_program_id
+         AND coalesce(current_setting('app.skip_vn_program_rule', true), '') <> 'on'
+         AND lookup_vn_program_ovr_offset(OLD.event_program_id, OLD.program_id) IS NOT NULL
+       )
+     )
      AND NEW.vn_locked_at IS NOT DISTINCT FROM OLD.vn_locked_at
      AND coalesce(current_setting('app.allow_vn_locked_write', true), '') <> 'on'
   THEN
@@ -120,6 +131,8 @@ BEGIN
     NEW.total_stats := OLD.total_stats;
     NEW.play_styles := OLD.play_styles;
     NEW.traits := OLD.traits;
+    NEW.star_signings_buy := OLD.star_signings_buy;
+    NEW.star_signings_sell := OLD.star_signings_sell;
     NEW.archived_at := OLD.archived_at;
     NEW.vn_base_rating := OLD.vn_base_rating;
     NEW.vn_locked_at := OLD.vn_locked_at;

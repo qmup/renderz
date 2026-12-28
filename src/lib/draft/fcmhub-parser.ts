@@ -2,22 +2,9 @@ import {
   RENDERZ_PROGRAM_CATALOG,
   normalizeProgramKey,
 } from "@/lib/catalog/programs";
-import type {
-  DraftConfig,
-  DraftPoolAEntry,
-  DraftPoolBTier,
-  DraftPoolCBucket,
-} from "@/lib/draft/engine";
+import type { DraftConfig, DraftPoolAEntry } from "@/lib/draft/types";
 
 export const FCMHUB_VN_DRAFTS_URL = "https://vn.fcmhub.com/drafts";
-
-const DEFAULT_POOL_C_BUCKETS: readonly DraftPoolCBucket[] = [
-  { ovr: 117, displayOddsPct: 16.1 },
-  { ovr: 116, displayOddsPct: 16.1 },
-  { ovr: 115, displayOddsPct: 16.1 },
-  { ovr: 114, displayOddsPct: 16.1 },
-  { ovr: 113, displayOddsPct: 16.1 },
-];
 
 const CROSS_EVENT_KEYS = new Set([
   "ICONS",
@@ -82,10 +69,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function roundPct(value: number): number {
-  return Math.round(value * 1_000_000) / 1_000_000;
-}
-
 function parseIsoUtc(value: unknown): string | undefined {
   if (typeof value === "number" && Number.isFinite(value) && value > 0) {
     return new Date(value).toISOString();
@@ -105,9 +88,8 @@ function parseIsoUtc(value: unknown): string | undefined {
 }
 
 /**
- * Strip FCMHub's 4-char trailing id and redundant `-draft` segment so URLs and
- * localStorage keys stay clean and backwards-compatible (`rivals-draft-h-shmc` -> `rivals-h`,
- * `winter-wonders-draft-a-163p` -> `winter-wonders-a`).
+ * Strip FCMHub's 4-char trailing id and redundant `-draft` segment so URLs
+ * stay clean (`rivals-draft-h-shmc` -> `rivals-h`).
  */
 export function normalizeDraftSlug(sourceSlug: string): string {
   const lower = sourceSlug.trim().toLowerCase();
@@ -142,7 +124,8 @@ export function deriveEnglishDraftTitle(sourceSlug: string): string {
 
 /**
  * Normalize occasional SHOUTING CASE words in upstream Vietnamese titles
- * (e.g. "Chiêu Mộ WINTER WONDERS C" -> "Chiêu Mộ Winter Wonders C") while
+ * and replace upstream "Chiêu Mộ" phrasing with "Mở Thẻ"
+ * (e.g. "Chiêu Mộ WINTER WONDERS C" -> "Mở Thẻ Winter Wonders C") while
  * preserving Vietnamese diacritics, single-letter tiers, and acronyms.
  */
 export function normalizeVietnameseDraftTitle(
@@ -161,7 +144,8 @@ export function normalizeVietnameseDraftTitle(
       }
       return token;
     })
-    .join(" ");
+    .join(" ")
+    .replace(/chiêu\s+mộ/giu, "Mở Thẻ");
 }
 
 function toCanonicalProgramId(rawToken: string | undefined): string | undefined {
@@ -336,115 +320,56 @@ function parseCardIds(rawCards: unknown): string[] {
   return ids;
 }
 
-function parseDraftPools(rawPools: unknown): {
+function parseDraftPoolA(rawPools: unknown): {
   poolA: DraftPoolAEntry[];
-  poolB: DraftPoolBTier[];
-  poolC: DraftPoolCBucket[];
+  allPoolCardIds: string[];
 } | null {
   if (!Array.isArray(rawPools)) return null;
 
   const poolA: DraftPoolAEntry[] = [];
   const seenPoolA = new Set<string>();
-  const poolBByOvr = new Map<
-    number,
-    { tierOddsPct: number; playerIds: string[]; seen: Set<string> }
-  >();
-  const poolCByOvr = new Map<number, number>();
+  const allPoolCardIds: string[] = [];
+  const seenAll = new Set<string>();
 
   for (const poolObj of rawPools) {
     if (!isRecord(poolObj) || typeof poolObj.pool !== "string") continue;
     const poolName = poolObj.pool.trim().toUpperCase();
     const groups = Array.isArray(poolObj.groups) ? poolObj.groups : [];
 
-    if (poolName === "A") {
-      for (const group of groups) {
-        if (!isRecord(group)) continue;
-        const chance =
-          typeof group.chance === "number" && Number.isFinite(group.chance)
-            ? group.chance
-            : 0;
+    for (const group of groups) {
+      if (!isRecord(group)) continue;
+      const cards = parseCardIds(group.cards);
+      if (cards.length === 0) continue;
+
+      for (const id of cards) {
+        if (!seenAll.has(id)) {
+          seenAll.add(id);
+          allPoolCardIds.push(id);
+        }
+      }
+
+      if (poolName === "A") {
         const ovr =
           typeof group.ovr === "number" && Number.isInteger(group.ovr)
             ? group.ovr
             : undefined;
-        const cards = parseCardIds(group.cards);
-        if (cards.length === 0 || chance <= 0) continue;
-        const perCardChance = roundPct(chance / cards.length);
         for (const playerId of cards) {
           if (seenPoolA.has(playerId)) continue;
           seenPoolA.add(playerId);
           poolA.push({
             playerId,
-            displayOddsPct: perCardChance,
             ...(ovr !== undefined ? { ovr } : {}),
           });
         }
       }
-    } else if (poolName === "B") {
-      for (const group of groups) {
-        if (!isRecord(group)) continue;
-        const ovr =
-          typeof group.ovr === "number" && Number.isInteger(group.ovr)
-            ? group.ovr
-            : undefined;
-        const chance =
-          typeof group.chance === "number" && Number.isFinite(group.chance)
-            ? group.chance
-            : 0;
-        const cards = parseCardIds(group.cards);
-        if (ovr === undefined || cards.length === 0 || chance <= 0) continue;
-
-        const existing = poolBByOvr.get(ovr) ?? {
-          tierOddsPct: 0,
-          playerIds: [],
-          seen: new Set<string>(),
-        };
-        existing.tierOddsPct = roundPct(existing.tierOddsPct + chance);
-        for (const id of cards) {
-          if (!existing.seen.has(id)) {
-            existing.seen.add(id);
-            existing.playerIds.push(id);
-          }
-        }
-        poolBByOvr.set(ovr, existing);
-      }
-    } else if (poolName === "C") {
-      for (const group of groups) {
-        if (!isRecord(group)) continue;
-        const ovr =
-          typeof group.ovr === "number" && Number.isInteger(group.ovr)
-            ? group.ovr
-            : undefined;
-        const chance =
-          typeof group.chance === "number" && Number.isFinite(group.chance)
-            ? group.chance
-            : 0;
-        if (ovr === undefined || chance <= 0) continue;
-        poolCByOvr.set(ovr, roundPct((poolCByOvr.get(ovr) ?? 0) + chance));
-      }
     }
   }
 
-  if (poolA.length === 0 || poolBByOvr.size === 0) {
+  if (poolA.length === 0) {
     return null;
   }
 
-  const poolB: DraftPoolBTier[] = [...poolBByOvr.entries()]
-    .sort((a, b) => b[0] - a[0])
-    .map(([ovr, entry]) => ({
-      ovr,
-      tierOddsPct: entry.tierOddsPct,
-      playerIds: entry.playerIds,
-    }));
-
-  const poolC: DraftPoolCBucket[] =
-    poolCByOvr.size > 0
-      ? [...poolCByOvr.entries()]
-          .sort((a, b) => b[0] - a[0])
-          .map(([ovr, displayOddsPct]) => ({ ovr, displayOddsPct }))
-      : [...DEFAULT_POOL_C_BUCKETS];
-
-  return { poolA, poolB, poolC };
+  return { poolA, allPoolCardIds };
 }
 
 function disambiguateSlug(
@@ -457,7 +382,9 @@ function disambiguateSlug(
     return baseSlug;
   }
   const hashMatch = sourceSlug.trim().toLowerCase().match(/-([a-z0-9]{4})$/);
-  const withHash = hashMatch?.[1] ? `${baseSlug}-${hashMatch[1]}` : sourceSlug.trim().toLowerCase();
+  const withHash = hashMatch?.[1]
+    ? `${baseSlug}-${hashMatch[1]}`
+    : sourceSlug.trim().toLowerCase();
   if (!usedSlugs.has(withHash)) {
     usedSlugs.add(withHash);
     return withHash;
@@ -468,8 +395,8 @@ function disambiguateSlug(
 }
 
 /**
- * Parse FC Mobile VN drafts (live, upcoming, and recent ended pools) from
- * vn.fcmhub.com/drafts React Router turbo-stream loaderData.
+ * Parse FC Mobile VN drafts (live, upcoming, and recent ended Pool A rosters)
+ * from vn.fcmhub.com/drafts React Router turbo-stream loaderData.
  */
 export function parseFcmhubDraftsHtml(html: string): ParsedFcmhubDraftsPage {
   const enqueuePattern =
@@ -550,8 +477,8 @@ export function parseFcmhubDraftsHtml(html: string): ParsedFcmhubDraftsPage {
             const endsAt = parseIsoUtc(rawItem.end);
             if (!startsAt || !endsAt) continue;
 
-            const parsedPools = parseDraftPools(rawItem.pools);
-            if (!parsedPools) continue;
+            const parsedPool = parseDraftPoolA(rawItem.pools);
+            if (!parsedPool) continue;
 
             seenSourceSlugs.add(sourceSlug);
             const baseSlug = normalizeDraftSlug(sourceSlug);
@@ -562,21 +489,11 @@ export function parseFcmhubDraftsHtml(html: string): ParsedFcmhubDraftsPage {
               typeof rawItem.title === "string" ? rawItem.title : undefined,
               titleEn,
             );
-            const tradeablePct =
-              typeof rawItem.tradeable === "number" &&
-              Number.isFinite(rawItem.tradeable) &&
-              rawItem.tradeable >= 0
-                ? rawItem.tradeable
-                : 1;
 
-            const allCardIds = [
-              ...parsedPools.poolA.map((e) => e.playerId),
-              ...parsedPools.poolB.flatMap((t) => t.playerIds),
-            ];
             const programId = resolveDraftProgramId(
               sourceSlug,
               titleVi,
-              allCardIds,
+              parsedPool.allPoolCardIds,
               cardsMap,
               artMap,
             );
@@ -590,10 +507,7 @@ export function parseFcmhubDraftsHtml(html: string): ParsedFcmhubDraftsPage {
               titleVi,
               startsAt,
               endsAt,
-              tradeablePct,
-              poolA: parsedPools.poolA,
-              poolB: parsedPools.poolB,
-              poolC: parsedPools.poolC,
+              poolA: parsedPool.poolA,
             });
             sectionCounts[section] += 1;
           }

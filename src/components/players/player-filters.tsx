@@ -4,7 +4,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import {
   PLAYER_SORT_OPTIONS,
   formatProgramFacetLabel,
-  positionFilterGroups,
+  positionPitchRows,
   toggleListValue,
 } from '@/components/players/player-filter-shared';
 import { programLogoSrc, sortProgramFacets } from '@/lib/catalog/programs';
@@ -134,24 +134,18 @@ export function PlayerFilters({
       </FacetAccordion>
       <FacetAccordion
         title={m.position}
+        defaultOpen
         selectedCount={query.filters.positions.length}
       >
         <PositionFacet
-          idPrefix={`${idPrefix}-position`}
           selected={query.filters.positions}
-          includeAltPositions={query.filters.includeAltPositions}
           extraValues={(facets?.positions ?? []).map((option) => option.value)}
           onToggle={(value) => toggleFacet('positions', value)}
-          onIncludeAltChange={(includeAltPositions) =>
-            patchFilters({
-              ...query.filters,
-              includeAltPositions,
-            })
-          }
         />
       </FacetAccordion>
       <FacetAccordion
         title={m.ovrRating}
+        defaultOpen
         selectedCount={
           (query.filters.ratingMin !== undefined ? 1 : 0) +
           (query.filters.ratingMax !== undefined ? 1 : 0)
@@ -246,87 +240,40 @@ export function PlayerFilters({
 }
 
 function PositionFacet({
-  idPrefix,
   selected,
-  includeAltPositions,
   extraValues,
   onToggle,
-  onIncludeAltChange,
 }: {
-  idPrefix: string;
   selected: string[];
-  includeAltPositions: boolean;
   extraValues: string[];
   onToggle: (value: string) => void;
-  onIncludeAltChange: (value: boolean) => void;
 }) {
-  const { m } = usePreferences();
-  const switchId = `${idPrefix}-include-alt`;
-  const groups = positionFilterGroups(extraValues);
-  const groupLabels: Record<string, string> = {
-    ATTACK: m.positionAttack,
-    MIDFIELD: m.positionMidfield,
-    DEFENCE: m.positionDefence,
-    OTHER: m.positionOther,
-  };
+  const rows = positionPitchRows(extraValues);
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-3">
-        <Label
-          htmlFor={switchId}
-          className="cursor-pointer text-sm font-normal"
-        >
-          {m.includeAltPositions}
-        </Label>
-        <button
-          id={switchId}
-          type="button"
-          role="switch"
-          aria-checked={includeAltPositions}
-          onClick={() => onIncludeAltChange(!includeAltPositions)}
-          className={cn(
-            'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors',
-            'focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none',
-            includeAltPositions ? 'bg-primary' : 'bg-input',
-          )}
-        >
-          <span
-            aria-hidden
-            className={cn(
-              'pointer-events-none block size-4 rounded-full bg-background shadow-sm transition-transform',
-              includeAltPositions ? 'translate-x-4' : 'translate-x-0.5',
-            )}
-          />
-        </button>
-      </div>
-      {groups.map((group) => (
-        <div key={group.label} className="flex flex-col gap-1.5">
-          <p className="text-muted-foreground text-[11px] font-medium tracking-wider uppercase">
-            {groupLabels[group.label] ?? group.label}
-          </p>
-          <div className="grid grid-cols-3 gap-1.5">
-            {group.positions.map((position) => {
-              const checked = selected.includes(position);
-              return (
-                <button
-                  key={position}
-                  type="button"
-                  aria-pressed={checked}
-                  onClick={() => onToggle(position)}
-                  className={cn(
-                    'h-10 rounded-lg text-sm font-bold transition-colors',
-                    'focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none',
-                    checked
-                      ? 'bg-primary text-primary-foreground'
-                      : 'bg-muted/80 text-foreground hover:bg-muted',
-                  )}
-                >
-                  {position}
-                </button>
-              );
-            })}
-          </div>
+    <div className="grid gap-1.5 rounded-[10px] border border-border bg-muted/30 p-2">
+      {rows.map((row) => (
+        <div key={row.join('-')} className="flex justify-center gap-1.5">
+          {row.map((position) => {
+            const checked = selected.includes(position);
+            return (
+              <button
+                key={position}
+                type="button"
+                aria-pressed={checked}
+                onClick={() => onToggle(position)}
+                className={cn(
+                  'min-h-8 flex-[0_1_54px] rounded-lg border px-0 text-xs font-semibold transition-colors',
+                  'focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none',
+                  checked
+                    ? 'border-primary bg-primary/15 text-primary dark:border-amber-400 dark:bg-amber-400/15 dark:text-amber-300'
+                    : 'border-border/80 bg-card/85 text-muted-foreground hover:bg-muted hover:text-foreground',
+                )}
+              >
+                {position}
+              </button>
+            );
+          })}
         </div>
       ))}
     </div>

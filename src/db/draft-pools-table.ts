@@ -10,10 +10,7 @@ CREATE TABLE IF NOT EXISTS draft_pools (
   title_vi text NOT NULL,
   starts_at text NOT NULL,
   ends_at text NOT NULL,
-  tradeable_pct double precision NOT NULL DEFAULT 1,
   pool_a jsonb NOT NULL DEFAULT '[]'::jsonb,
-  pool_b jsonb NOT NULL DEFAULT '[]'::jsonb,
-  pool_c jsonb NOT NULL DEFAULT '[]'::jsonb,
   first_seen_at bigint NOT NULL,
   synced_at bigint NOT NULL
 );

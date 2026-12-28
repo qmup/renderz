@@ -3,6 +3,8 @@ import {
   catalogProgramLogoSlugs,
   eventProgramIdFor,
   extractEventSubtitlePrefix,
+  isFcmhubCatalogProgram,
+  isTotwProgram,
   programEventLabel,
   programEventOrder,
   programLogoSlug,
@@ -321,5 +323,32 @@ describe("sortProgramFacets", () => {
     expect(programEventOrder("FC_BASE_GOLD")).toBeLessThan(
       programEventOrder("FC_BASE_SILVER"),
     );
+  });
+});
+
+describe("FCMHub catalog program filtering", () => {
+  it("keeps programs present on vn.fcmhub.com/programs and hides RenderZ-only extras", () => {
+    expect(isFcmhubCatalogProgram("PROGRAM_WW27")).toBe(true);
+    expect(isFcmhubCatalogProgram("PROGRAM_ICONS")).toBe(true);
+    expect(isFcmhubCatalogProgram("PROGRAM_VTF26")).toBe(true);
+
+    expect(isFcmhubCatalogProgram("PROGRAM_POTM27_EPL")).toBe(false);
+    expect(isFcmhubCatalogProgram("PROGRAM_TOTW27")).toBe(false);
+    expect(isFcmhubCatalogProgram("PROGRAM_FV26")).toBe(false);
+    expect(isFcmhubCatalogProgram("PROGRAM_RTAC26")).toBe(false);
+    expect(isFcmhubCatalogProgram("FC_BASE_GOLD")).toBe(false);
+
+    // Live DB keys take precedence for brand-new future events
+    const liveKeys = new Set(["TOTY27", "WW27"]);
+    expect(isFcmhubCatalogProgram("PROGRAM_TOTY27", liveKeys)).toBe(true);
+    expect(isFcmhubCatalogProgram("PROGRAM_SS27", liveKeys)).toBe(false);
+  });
+
+  it("identifies TOTW programs across seasons", () => {
+    expect(isTotwProgram("PROGRAM_TOTW27")).toBe(true);
+    expect(isTotwProgram("PROGRAM_TOTW26")).toBe(true);
+    expect(isTotwProgram("PROGRAM_TOTW25")).toBe(true);
+    expect(isTotwProgram("PROGRAM_TOTY26")).toBe(false);
+    expect(isTotwProgram("PROGRAM_WW27")).toBe(false);
   });
 });

@@ -61,6 +61,12 @@ export type UpsertPlayerOptions = {
    * and LOOP/skill assets stored in Postgres.
    */
   nativeVnSource?: boolean;
+  /**
+   * With `nativeVnSource`: the stored row belonged to a different player
+   * (EA reused the numeric card ID between Global and VN). Do NOT carry over
+   * skills, relatedCardIds, or LOOP/skill assets from the old player.
+   */
+  discardStaleEnrichments?: boolean;
   /** Explicit event program id for cross-event Icon/Hero/Classic cards. */
   eventProgramId?: string;
 };

@@ -261,6 +261,55 @@ export function isCrossEventProgram(programId: string | null | undefined): boole
   return Boolean(programId && CROSS_EVENT_PROGRAMS.has(normalizeProgramKey(programId)));
 }
 
+/**
+ * Normalized program keys present on `https://vn.fcmhub.com/programs`.
+ * Used as a fallback before `fcmhub_programs` is populated from live sync
+ * (and in unit tests), hiding RenderZ-only clutter such as POTM, TOTW27,
+ * UECL27/UEL27/UEFA27, PLM27, RTAC26, LNY26, FV26, CL26, and Base Gold/Silver.
+ */
+export const KNOWN_FCMHUB_PROGRAM_KEYS: ReadonlySet<string> = new Set([
+  "ICONS", "HEROS8", "HOFS", "WW27", "SS27", "RV27", "STREETSTARS27",
+  "SCREAMTEAM27", "BD27", "CL27", "UB27", "ANN27", "STELLAR27", "NUMERO26",
+  "GC26", "VTF26", "CHAMPIONS26", "SUMMERSPECIAL", "VJ26", "TWG26",
+  "RECORDHOLDERS", "UEL26", "UECL26", "PITCHPERFECT", "TOTS26", "SONGKRAN26",
+  "TOPDUOS26", "UCL26", "GINGA26", "FS26", "RA26", "CAPPEDLEGENDS26",
+  "LNYV26", "FLASHBACK26", "TOTY26", "OUTSTANDING26", "WINTERHOLIDAY26",
+  "EPL26FF", "RB26", "ANS26", "GE26", "BO26", "TOTW26", "ANN26", "VALLSTAR",
+  "MOMENT25", "SHOWDOWN25", "NF25", "CAP25", "GRASSROOT25", "RAGNAROK25",
+  "DL25", "AQUAVSINFERNO", "BOU25UEL", "BOU25UECL", "TOTS25", "SONGKRAN25",
+  "PB25", "MLS25", "UCL25RTTF", "NEON25", "LALIGA25", "HOLI25",
+  "OUTSTANDING25", "CARNIVAL25", "TOTY25", "THUNDERSTUCK25", "WINTER25",
+  "EOELIVE", "TT25", "BALLONDOR25", "UCL25", "DDLM25", "TRICKORTREAT25",
+  "POTM25BUNDESLIGA", "POTM25PREMIER", "POTM25SERIEA", "POTM25LALIGA",
+  "POTM25LIGUE1", "CONMEBOLLIBERTADORES25", "TOTW25", "ANN25", "RS24",
+  "DYNASTIES24", "HOL24", "SUNSHINE24", "SHAPESHIFTER", "COPA24", "EURO24",
+  "TOTS24", "CENTURIONS24", "UCLRTF24", "MLS24", "RAMADAN24", "MOMENTS24",
+  "LNY24", "TOTY24", "POTM24", "NATIONALVALOUR24", "WINTERWILD24",
+  "CAPTAINS24", "TOTW24", "RIVALS24", "RULE2BREAKERS4", "WF24", "DDLM24",
+  "S8UCL", "UNIVERSALRANK24", "S8UEL", "S8UECL", "CL24", "CS24", "FOUNDERS",
+]);
+
+export function isFcmhubCatalogProgram(
+  programId: string | null | undefined,
+  liveKeys?: ReadonlySet<string> | null,
+): boolean {
+  if (!programId) {
+    return false;
+  }
+  const key = normalizeProgramKey(programId);
+  if (liveKeys && liveKeys.size > 0) {
+    return liveKeys.has(key);
+  }
+  return KNOWN_FCMHUB_PROGRAM_KEYS.has(key);
+}
+
+export function isTotwProgram(programId: string | null | undefined): boolean {
+  if (!programId) {
+    return false;
+  }
+  return /^TOTW\d*$/.test(normalizeProgramKey(programId));
+}
+
 const GENERIC_EVENT_SUBTITLES = new Set([
   "prime",
   "base",

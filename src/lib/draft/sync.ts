@@ -8,12 +8,12 @@ import {
   players,
 } from "@/db/postgres-schema";
 import { normalizeProgramKey } from "@/lib/catalog/programs";
-import type { DraftConfig } from "@/lib/draft/engine";
 import {
   FCMHUB_VN_DRAFTS_URL,
   parseFcmhubDraftsHtml,
   type ParsedFcmhubDraft,
 } from "@/lib/draft/fcmhub-parser";
+import type { DraftConfig, DraftPoolAEntry } from "@/lib/draft/types";
 
 const SYNC_META_ID = "fcmhub_vn";
 export const DRAFTS_SYNC_TTL_MS = 10 * 60 * 1000;
@@ -39,12 +39,20 @@ export type SyncDraftsResult = {
   added: number;
   updated: number;
   removedUpcoming: number;
-  /** Unique Pool A + Pool B player IDs across live and upcoming drafts. */
+  /** Unique Pool A player IDs across live and upcoming drafts. */
   activeAndUpcomingPlayerIds: string[];
   error?: string;
 };
 
 let inflightSync: Promise<SyncDraftsResult> | undefined;
+
+function sanitizePoolA(entries: readonly DraftPoolAEntry[]): DraftPoolAEntry[] {
+  return entries.map((entry) =>
+    entry.ovr !== undefined
+      ? { playerId: entry.playerId, ovr: entry.ovr }
+      : { playerId: entry.playerId },
+  );
+}
 
 function rowToDraftConfig(row: typeof draftPools.$inferSelect): DraftConfig {
   return {
@@ -52,13 +60,10 @@ function rowToDraftConfig(row: typeof draftPools.$inferSelect): DraftConfig {
     sourceSlug: row.sourceSlug,
     programId: row.programId,
     titleEn: row.titleEn,
-    titleVi: row.titleVi,
+    titleVi: row.titleVi.replace(/chiêu\s+mộ/giu, "Mở Thẻ"),
     startsAt: row.startsAt,
     endsAt: row.endsAt,
-    tradeablePct: row.tradeablePct,
-    poolA: row.poolA,
-    poolB: row.poolB,
-    poolC: row.poolC,
+    poolA: sanitizePoolA(row.poolA),
   };
 }
 
@@ -97,22 +102,17 @@ async function readSyncMeta() {
   return rows[0] ?? null;
 }
 
-function collectPlayerIds(draft: Pick<DraftConfig, "poolA" | "poolB">): string[] {
+function collectPoolAPlayerIds(draft: Pick<DraftConfig, "poolA">): string[] {
   const ids = new Set<string>();
   for (const entry of draft.poolA) {
     ids.add(entry.playerId);
-  }
-  for (const tier of draft.poolB) {
-    for (const id of tier.playerIds) {
-      ids.add(id);
-    }
   }
   return [...ids];
 }
 
 /**
  * Refine cross-event fallback `programId` values (such as `PROGRAM_ICONS`) using
- * `event_program_id` / `program_id` of stored Pool A & Pool B players in Postgres.
+ * `event_program_id` / `program_id` of stored Pool A players in Postgres.
  */
 async function refineProgramIdsFromStoredPlayers(
   db: ReturnType<typeof getPostgresDb>,
@@ -127,7 +127,7 @@ async function refineProgramIdsFromStoredPlayers(
 
   const neededIds = new Set<string>();
   for (const draft of candidates) {
-    for (const id of collectPlayerIds(draft)) {
+    for (const id of collectPoolAPlayerIds(draft)) {
       neededIds.add(id);
     }
   }
@@ -154,7 +154,7 @@ async function refineProgramIdsFromStoredPlayers(
 
   for (const draft of candidates) {
     const counts = new Map<string, number>();
-    for (const id of collectPlayerIds(draft)) {
+    for (const id of collectPoolAPlayerIds(draft)) {
       const prog = progByPlayerId.get(id);
       if (prog) {
         counts.set(prog, (counts.get(prog) ?? 0) + 1);
@@ -172,6 +172,7 @@ async function upsertDraftRow(
   firstSeenAt: number,
   now: number,
 ): Promise<void> {
+  const poolA = sanitizePoolA(item.poolA);
   await db
     .insert(draftPools)
     .values({
@@ -182,14 +183,7 @@ async function upsertDraftRow(
       titleVi: item.titleVi,
       startsAt: item.startsAt,
       endsAt: item.endsAt,
-      tradeablePct: item.tradeablePct,
-      poolA: [...item.poolA],
-      poolB: item.poolB.map((tier) => ({
-        ovr: tier.ovr,
-        tierOddsPct: tier.tierOddsPct,
-        playerIds: [...tier.playerIds],
-      })),
-      poolC: [...item.poolC],
+      poolA,
       firstSeenAt,
       syncedAt: now,
     })
@@ -202,14 +196,7 @@ async function upsertDraftRow(
         titleVi: item.titleVi,
         startsAt: item.startsAt,
         endsAt: item.endsAt,
-        tradeablePct: item.tradeablePct,
-        poolA: [...item.poolA],
-        poolB: item.poolB.map((tier) => ({
-          ovr: tier.ovr,
-          tierOddsPct: tier.tierOddsPct,
-          playerIds: [...tier.playerIds],
-        })),
-        poolC: [...item.poolC],
+        poolA,
         syncedAt: now,
       },
     });
@@ -302,7 +289,7 @@ async function runSyncOnce(options: {
     for (const item of parsed.drafts) {
       upstreamSourceSlugs.add(item.sourceSlug);
       if (item.section === "live" || item.section === "upcoming") {
-        for (const id of collectPlayerIds(item)) {
+        for (const id of collectPoolAPlayerIds(item)) {
           activeAndUpcomingPlayerIds.add(id);
         }
       }
@@ -322,10 +309,7 @@ async function runSyncOnce(options: {
         titleVi: item.titleVi,
         startsAt: item.startsAt,
         endsAt: item.endsAt,
-        tradeablePct: item.tradeablePct,
-        poolA: item.poolA,
-        poolB: item.poolB,
-        poolC: item.poolC,
+        poolA: sanitizePoolA(item.poolA),
       });
       const serializedPrev = prev
         ? JSON.stringify({
@@ -335,10 +319,7 @@ async function runSyncOnce(options: {
             titleVi: prev.titleVi,
             startsAt: prev.startsAt,
             endsAt: prev.endsAt,
-            tradeablePct: prev.tradeablePct,
-            poolA: prev.poolA,
-            poolB: prev.poolB,
-            poolC: prev.poolC,
+            poolA: sanitizePoolA(prev.poolA),
           })
         : null;
 

@@ -12,6 +12,7 @@ import {
   sql,
   type SQL,
 } from "drizzle-orm";
+import { loadFcmhubProgramKeys } from "@/db/fcmhub-programs-table";
 import type { PostgresDatabase } from "@/db/postgres";
 import { ingestJobs, playerAssets, players } from "@/db/postgres-schema";
 import { nextVnLockedAt } from "@/db/vn-lock-guard";
@@ -28,7 +29,11 @@ import {
 export { clearPlayerListCache };
 import { SEED_PARSE_VERSION } from "@/lib/catalog/parse-version";
 import { resolveEventProgramIdWithDbFallback } from "@/lib/catalog/event-program-resolver";
-import { eventProgramIdFor, isCrossEventProgram } from "@/lib/catalog/programs";
+import {
+  eventProgramIdFor,
+  isCrossEventProgram,
+  isFcmhubCatalogProgram,
+} from "@/lib/catalog/programs";
 import {
   escapeLike,
   facetValuesFromCounts,
@@ -495,9 +500,18 @@ export class PostgresPlayerCatalog implements PlayerCatalog {
     if (cached) {
       return cached;
     }
-    const facets = this.facetsAreCatalogWide(query)
-      ? await this.queryCatalogFacets()
-      : await this.queryFilteredFacets(query);
+    const [rawFacets, fcmhubProgramKeys] = await Promise.all([
+      this.facetsAreCatalogWide(query)
+        ? this.queryCatalogFacets()
+        : this.queryFilteredFacets(query),
+      loadFcmhubProgramKeys(this.db),
+    ]);
+    const facets: PlayerListFacets = {
+      ...rawFacets,
+      programs: rawFacets.programs.filter((option) =>
+        isFcmhubCatalogProgram(option.value, fcmhubProgramKeys),
+      ),
+    };
     writeFacetResult(key, facets);
     return facets;
   }
@@ -833,6 +847,12 @@ export class PostgresPlayerCatalog implements PlayerCatalog {
       if (existingRow.addedAt !== null) {
         baseRow.addedAt = existingRow.addedAt;
       }
+    }
+    if (
+      options?.nativeVnSource &&
+      existingRow &&
+      !options.discardStaleEnrichments
+    ) {
       if (parsed.skills.length === 0 && existingRow.skills.length > 0) {
         baseRow.skills = existingRow.skills;
       }

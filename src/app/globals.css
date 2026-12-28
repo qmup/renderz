@@ -140,425 +140,151 @@
   text-underline-offset: 3px;
 }
 
-/* Draft Walkout Animations (FCMHub-style 3-stage choreography) */
-@keyframes wo-overlay-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes wo-book-camera {
-  0% {
-    transform: perspective(1100px) rotateX(28deg) rotateZ(-16deg) scale(0.92);
-  }
-  55% {
-    transform: perspective(1100px) rotateX(22deg) rotateZ(-12deg) scale(1);
-  }
-  100% {
-    transform: perspective(1100px) rotateX(12deg) rotateZ(-4deg) scale(1.16);
-  }
-}
-
-@keyframes wo-book-cover-open {
+/* Draft Pool A Showcase: Always-visible Headline Spotlight + Slow Infinite Marquee */
+@keyframes draft-hero-float {
   0%,
-  36% {
-    transform: rotateY(0deg);
-  }
-  85%,
   100% {
-    transform: rotateY(-158deg);
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
   }
 }
 
-@keyframes wo-book-seam-glow {
+@keyframes draft-hero-halo {
   0%,
-  22% {
-    opacity: 0.15;
-    transform: scale(0.85);
-  }
-  58% {
-    opacity: 0.95;
-    transform: scale(1.15);
-  }
   100% {
-    opacity: 1;
-    transform: scale(2.4);
+    opacity: 0.55;
+    transform: translate(-50%, -50%) scale(0.94);
+  }
+  50% {
+    opacity: 0.92;
+    transform: translate(-50%, -50%) scale(1.06);
   }
 }
 
-@keyframes wo-book-flash {
+@keyframes draft-hero-sheen {
   0%,
-  72% {
+  10% {
     opacity: 0;
-  }
-  92% {
-    opacity: 0.96;
-  }
-  100% {
-    opacity: 1;
-  }
-}
-
-@keyframes wo-step-reveal {
-  0% {
-    opacity: 0;
-    transform: scale(1.85);
+    transform: translate3d(-135%, 0, 0);
   }
   18% {
     opacity: 1;
-    transform: scale(1.22);
   }
-  80% {
+  38% {
+    opacity: 0;
+    transform: translate3d(135%, 0, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(135%, 0, 0);
+  }
+}
+
+@keyframes draft-marquee-scroll {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes draft-expand-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.96);
+  }
+  to {
     opacity: 1;
-    transform: scale(1.1);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(0.95);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
-@keyframes wo-whiteout {
-  0% {
-    opacity: 0;
-  }
-  20%,
-  45% {
-    opacity: 0.95;
-  }
-  100% {
-    opacity: 0;
-  }
+.draft-hero-halo {
+  animation: draft-hero-halo 4.8s ease-in-out infinite;
 }
 
-@keyframes wo-shaft-burst {
-  0% {
-    opacity: 0;
-    transform: rotate(var(--wo-angle, 0deg)) scaleY(0.2);
-  }
-  30% {
-    opacity: 0.85;
-    transform: rotate(var(--wo-angle, 0deg)) scaleY(1.15);
-  }
-  100% {
-    opacity: 0;
-    transform: rotate(calc(var(--wo-angle, 0deg) + 18deg)) scaleY(1.45);
-  }
+.draft-hero-float {
+  will-change: transform;
+  animation: draft-hero-float 4.2s ease-in-out var(--hero-delay, 0s) infinite;
 }
 
-@keyframes wo-card-pop {
-  0% {
-    opacity: 0;
-    transform: scale(0.55) translateY(20px);
-  }
-  45% {
-    opacity: 1;
-    transform: scale(1.08) translateY(-4px);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1) translateY(0);
-  }
+.draft-hero-float:hover,
+.draft-hero-float:focus-within {
+  animation-play-state: paused;
 }
 
-@keyframes wo-prompt-blink {
-  0%,
-  100% {
-    opacity: 0.35;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
-.wo-overlay-in {
-  animation: wo-overlay-in 240ms ease-out both;
-}
-
-.wo-book-camera {
-  transform-style: preserve-3d;
-  animation: wo-book-camera var(--wo-book-dur, 2300ms) cubic-bezier(0.22, 0.72, 0.25, 1) forwards;
-}
-
-.wo-book-cover {
-  transform-origin: left center;
-  transform-style: preserve-3d;
-  backface-visibility: hidden;
-  animation: wo-book-cover-open var(--wo-book-dur, 2300ms) cubic-bezier(0.32, 0.05, 0.2, 1) forwards;
-}
-
-.wo-book-seam-glow {
-  animation: wo-book-seam-glow var(--wo-book-dur, 2300ms) ease-in forwards;
-}
-
-.wo-book-flash {
-  animation: wo-book-flash var(--wo-book-dur, 2300ms) ease-in forwards;
-}
-
-.wo-step-reveal {
-  animation: wo-step-reveal var(--wo-step-dur, 1250ms) cubic-bezier(0.16, 0.84, 0.3, 1) both;
-}
-
-.wo-whiteout {
-  mix-blend-mode: plus-lighter;
-  animation: wo-whiteout 950ms ease-out forwards;
-}
-
-.wo-shaft {
-  mix-blend-mode: plus-lighter;
-  transform-origin: center bottom;
-  animation: wo-shaft-burst 950ms ease-out var(--wo-delay, 0ms) both;
-}
-
-.wo-card-pop {
-  animation: wo-card-pop 900ms cubic-bezier(0.2, 1.2, 0.3, 1) both;
-}
-
-.wo-prompt-blink {
-  animation: wo-prompt-blink 2.4s ease-in-out infinite;
-}
-
-/* Draft Index Auto-Gliding Top Cards Fan (FCMHub /programs style) */
-.draft-fan {
-  position: relative;
-  width: 100%;
-  height: 146px;
-  pointer-events: none;
-  isolation: isolate;
-}
-
-@media (min-width: 640px) {
-  .draft-fan {
-    height: 156px;
-  }
-}
-
-.draft-fan-card {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 110px;
-  transform-origin: center center;
-  filter: drop-shadow(0 10px 16px rgb(0 0 0 / 0.22));
+.draft-hero-sheen {
+  background: linear-gradient(
+    112deg,
+    transparent 26%,
+    rgb(255 255 255 / 0.06) 39%,
+    rgb(254 240 138 / 0.36) 49%,
+    rgb(255 255 255 / 0.48) 51%,
+    transparent 64%
+  );
   will-change: transform, opacity;
-  opacity: 0;
-  z-index: 0;
-  transform: translate(-50%, -50%) scale(0.8);
+  animation: draft-hero-sheen 5.6s cubic-bezier(0.32, 0.08, 0.24, 1) var(--sheen-delay, 0.4s) infinite;
+}
+
+.draft-marquee-viewport {
+  max-width: min(100%, calc(var(--sub-count, 4) * 94px - 12px));
+  mask-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    #000 10%,
+    #000 90%,
+    transparent 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    #000 10%,
+    #000 90%,
+    transparent 100%
+  );
 }
 
 @media (min-width: 640px) {
-  .draft-fan-card {
-    width: 118px;
+  .draft-marquee-viewport {
+    max-width: min(100%, calc(var(--sub-count, 4) * 104px - 14px));
   }
 }
 
-.draft-fan-card[data-slot="1"] {
-  opacity: 0.92;
-  z-index: 2;
-  transform: translate(-106%, -46%) rotate(-8deg) scale(0.82);
+.draft-marquee-track {
+  will-change: transform;
+  animation: draft-marquee-scroll var(--marquee-dur, 18s) linear infinite;
 }
 
-.draft-fan-card[data-slot="2"] {
-  opacity: 1;
-  z-index: 4;
-  transform: translate(-50%, -50%) rotate(0deg) scale(1);
+.draft-marquee-viewport:hover .draft-marquee-track,
+.draft-marquee-viewport:focus-within .draft-marquee-track {
+  animation-play-state: paused;
 }
 
-.draft-fan-card[data-slot="3"] {
-  opacity: 0.92;
-  z-index: 2;
-  transform: translate(6%, -46%) rotate(8deg) scale(0.82);
+.draft-expand-card {
+  animation: draft-expand-in 240ms cubic-bezier(0.22, 1, 0.36, 1) var(--expand-delay, 0ms) both;
 }
 
-@keyframes draft-deal-4 {
-  0% {
-    opacity: 0;
-    z-index: 0;
-    transform: translate(-146%, -44%) rotate(-14deg) scale(0.7);
+@media (prefers-reduced-motion: reduce) {
+  .draft-hero-halo,
+  .draft-hero-float,
+  .draft-hero-sheen,
+  .draft-expand-card {
+    animation: none;
   }
-  20%,
-  25% {
-    opacity: 0.92;
-    z-index: 2;
-    transform: translate(-106%, -46%) rotate(-8deg) scale(0.82);
+  .draft-marquee-viewport {
+    overflow-x: auto;
+    max-width: 100%;
+    mask-image: none;
+    -webkit-mask-image: none;
   }
-  45%,
-  50% {
-    opacity: 1;
-    z-index: 4;
-    transform: translate(-50%, -50%) rotate(0deg) scale(1);
+  .draft-marquee-track {
+    animation: none;
   }
-  70%,
-  75% {
-    opacity: 0.92;
-    z-index: 2;
-    transform: translate(6%, -46%) rotate(8deg) scale(0.82);
-  }
-  95%,
-  100% {
-    opacity: 0;
-    z-index: 0;
-    transform: translate(46%, -44%) rotate(14deg) scale(0.7);
-  }
-}
-
-@keyframes draft-deal-5 {
-  0% {
-    opacity: 0;
-    z-index: 0;
-    transform: translate(-146%, -44%) rotate(-14deg) scale(0.7);
-  }
-  16%,
-  20% {
-    opacity: 0.92;
-    z-index: 2;
-    transform: translate(-106%, -46%) rotate(-8deg) scale(0.82);
-  }
-  36%,
-  40% {
-    opacity: 1;
-    z-index: 4;
-    transform: translate(-50%, -50%) rotate(0deg) scale(1);
-  }
-  56%,
-  60% {
-    opacity: 0.92;
-    z-index: 2;
-    transform: translate(6%, -46%) rotate(8deg) scale(0.82);
-  }
-  76%,
-  100% {
-    opacity: 0;
-    z-index: 0;
-    transform: translate(46%, -44%) rotate(14deg) scale(0.7);
-  }
-}
-
-@keyframes draft-deal-6 {
-  0%,
-  4.5% {
-    opacity: 0;
-    z-index: 0;
-    transform: translate(-146%, -44%) rotate(-14deg) scale(0.7);
-  }
-  13.33%,
-  16.67% {
-    opacity: 0.92;
-    z-index: 2;
-    transform: translate(-106%, -46%) rotate(-8deg) scale(0.82);
-  }
-  30%,
-  33.33% {
-    opacity: 1;
-    z-index: 4;
-    transform: translate(-50%, -50%) rotate(0deg) scale(1);
-  }
-  46.67%,
-  50% {
-    opacity: 0.92;
-    z-index: 2;
-    transform: translate(6%, -46%) rotate(8deg) scale(0.82);
-  }
-  58.5%,
-  100% {
-    opacity: 0;
-    z-index: 0;
-    transform: translate(46%, -44%) rotate(14deg) scale(0.7);
-  }
-}
-
-@keyframes draft-deal-7 {
-  0% {
-    opacity: 0;
-    z-index: 0;
-    transform: translate(-146%, -44%) rotate(-14deg) scale(0.7);
-  }
-  11.43%,
-  14.29% {
-    opacity: 0.92;
-    z-index: 2;
-    transform: translate(-106%, -46%) rotate(-8deg) scale(0.82);
-  }
-  25.71%,
-  28.57% {
-    opacity: 1;
-    z-index: 4;
-    transform: translate(-50%, -50%) rotate(0deg) scale(1);
-  }
-  40%,
-  42.86% {
-    opacity: 0.92;
-    z-index: 2;
-    transform: translate(6%, -46%) rotate(8deg) scale(0.82);
-  }
-  54.29%,
-  100% {
-    opacity: 0;
-    z-index: 0;
-    transform: translate(46%, -44%) rotate(14deg) scale(0.7);
-  }
-}
-
-@keyframes draft-deal-8 {
-  0% {
-    opacity: 0;
-    z-index: 0;
-    transform: translate(-146%, -44%) rotate(-14deg) scale(0.7);
-  }
-  10%,
-  12.5% {
-    opacity: 0.92;
-    z-index: 2;
-    transform: translate(-106%, -46%) rotate(-8deg) scale(0.82);
-  }
-  22.5%,
-  25% {
-    opacity: 1;
-    z-index: 4;
-    transform: translate(-50%, -50%) rotate(0deg) scale(1);
-  }
-  35%,
-  37.5% {
-    opacity: 0.92;
-    z-index: 2;
-    transform: translate(6%, -46%) rotate(8deg) scale(0.82);
-  }
-  47.5%,
-  100% {
-    opacity: 0;
-    z-index: 0;
-    transform: translate(46%, -44%) rotate(14deg) scale(0.7);
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .draft-fan-card {
-    animation-timing-function: cubic-bezier(0.55, 0, 0.3, 1);
-    animation-iteration-count: infinite;
-    animation-duration: var(--draft-deal, 10s);
-    animation-delay: var(--draft-delay, 0s);
-  }
-  .draft-fan[data-slots="4"] .draft-fan-card {
-    animation-name: draft-deal-4;
-  }
-  .draft-fan[data-slots="5"] .draft-fan-card {
-    animation-name: draft-deal-5;
-  }
-  .draft-fan[data-slots="6"] .draft-fan-card {
-    animation-name: draft-deal-6;
-  }
-  .draft-fan[data-slots="7"] .draft-fan-card {
-    animation-name: draft-deal-7;
-  }
-  .draft-fan[data-slots="8"] .draft-fan-card {
-    animation-name: draft-deal-8;
-  }
-  .draft-card-link:hover .draft-fan .draft-fan-card,
-  .draft-card-link:focus-visible .draft-fan .draft-fan-card {
-    animation-play-state: paused;
+  .draft-marquee-clone {
+    display: none;
   }
 }
 
@@ -659,6 +385,15 @@
 
 .mobile-sheet-panel {
   animation: mobile-sheet-up 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -9,6 +9,7 @@ import { PlayerFilters } from '@/components/players/player-filters';
 import { PlayerCardArt } from '@/components/players/player-card-art';
 import { PlayerList } from '@/components/players/player-list';
 import { PlayerPagination } from '@/components/players/player-pagination';
+import { ProgramQuickNav } from '@/components/players/program-quick-nav';
 import { usePreferences } from '@/components/providers/preferences-provider';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -107,7 +108,24 @@ export function PlayersBrowser({
   };
 
   return (
-    <div className="flex flex-col gap-4 sm:gap-6 lg:flex-row">
+    <div className="flex flex-col gap-4 sm:gap-5">
+      <ProgramQuickNav
+        programs={facets?.programs ?? initial.facets.programs}
+        selectedProgramIds={query.filters.programIds}
+        onSelectProgram={(programId) =>
+          replaceQuery({
+            ...query,
+            q: searchDraft,
+            page: 1,
+            filters: {
+              ...query.filters,
+              programIds: programId ? [programId] : [],
+            },
+          })
+        }
+      />
+
+      <div className="flex flex-col gap-4 sm:gap-6 lg:flex-row">
       <div className="bg-background/95 sticky top-14 z-20 -mx-4 flex items-center gap-2 border-b border-border/70 px-4 py-2.5 backdrop-blur-sm md:top-[60px] lg:hidden">
         <div className="min-w-0 flex-1">
           <label className="sr-only" htmlFor="mobile-player-search">
@@ -227,6 +245,7 @@ export function PlayersBrowser({
           </>
         ) : null}
       </section>
+      </div>
     </div>
   );
 }
