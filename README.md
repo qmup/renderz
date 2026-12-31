@@ -28,7 +28,7 @@ Open [http://localhost:3000/players](http://localhost:3000/players). Listing def
 
 ## Production catalog sync
 
-A Windows VPS runs a full sync every day at midnight (00:00, UTC+7) and Wednesday evening head checks (19:30 & 21:30). Task Scheduler runs PowerShell against `C:\opt\renderz\bin\catalog-sync.ps1`, a copy of [`scripts/vps/catalog-sync.ps1`](scripts/vps/catalog-sync.ps1). No Git installation is required (if `git` is installed it pulls `main` and runs `npm install`; otherwise it runs the installed code directly), and all output is appended to `C:\opt\renderz\catalog-sync.log`. A run waits if another sync still holds the lock. After changing the script, copy it to `bin/` on the VPS:
+A Windows VPS runs a full sync every day at midnight (00:00, UTC+7) and Wednesday evening head checks (19:30 & 21:30). Task Scheduler runs PowerShell against `C:\opt\renderz\bin\catalog-sync.ps1`, a copy of [`scripts/vps/catalog-sync.ps1`](scripts/vps/catalog-sync.ps1). No Git installation is used or required on the VPS: before each run, the script checks the latest `main` commit SHA via the GitHub API, downloads and extracts the GitHub zip archive when changed (running `npm install` only when `package-lock.json` changes and self-updating `bin\catalog-sync.ps1`), and appends all output to `C:\opt\renderz\catalog-sync.log`. A run waits if another sync still holds the lock. To push a script update immediately:
 
 ```bash
 scp scripts/vps/catalog-sync.ps1 vps:C:/opt/renderz/bin/catalog-sync.ps1

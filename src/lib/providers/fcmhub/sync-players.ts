@@ -564,8 +564,10 @@ export type SecondaryRenderzEnrichResult = {
 /**
  * Lightweight secondary enrichment from RenderZ for recent promo cards synced
  * from FCMHub: fills ONLY `skills` (when missing), animated `loop-f*` sprite
- * assets, `skill-*` icon assets, `relatedCardIds` (when missing), and exact
- * `addedAt`. Never overwrites FCMHub VN OVR, stats, traits, playstyles, or prices.
+ * assets, `skill-*` icon assets, `relatedCardIds` (when missing), and `addedAt`
+ * ONLY when currently null. Never overwrites FCMHub VN OVR, stats, traits,
+ * playstyles, prices, or existing `addedAt` (Global release dates on RenderZ
+ * can be weeks earlier than VN drops).
  */
 export async function enrichRecentCardsLoopAndSkillsFromRenderz(
   db: PostgresDatabase,
@@ -724,10 +726,7 @@ export async function enrichRecentCardsLoopAndSkillsFromRenderz(
         );
       const needsLoop = !existingLoop && newLoopKinds.length > 0;
       const needsAddedAt =
-        rzPlayer.addedAt !== undefined &&
-        (candidate.addedAt === null ||
-          Math.abs(candidate.addedAt - candidate.discoveredAt) < 5_000 ||
-          Math.abs(candidate.addedAt - candidate.fetchedAt) < 5_000);
+        candidate.addedAt === null && rzPlayer.addedAt !== undefined;
 
       if (needsSkills || needsRelated || needsLoop || needsAddedAt || extraAssets.length > 0) {
         const now = Date.now();

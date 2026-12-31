@@ -3,7 +3,9 @@
 #   catalog-sync.ps1 -Mode head   new players from the sitemap head only
 #   catalog-sync.ps1 -Mode full   every sync step
 # Install a copy at C:\opt\renderz\bin\catalog-sync.ps1: do not point the tasks
-# at this file, because an optional `git pull` below can rewrite repo files.
+# at the repo copy, because auto-update below replaces files under scripts/.
+# Note: Git is intentionally never installed on this VPS; updates are fetched
+# directly from GitHub over HTTPS (archive zipball + commit SHA check).
 param(
   [ValidateSet('head', 'full')]
   [string]$Mode = 'full'
@@ -89,32 +91,147 @@ while (-not $lockAcquired) {
   }
 }
 
-$status = 0
-try {
-  $gitCmd = Get-Command git -ErrorAction SilentlyContinue
-  if ($gitCmd) {
-    $env:GIT_SSH_COMMAND = "ssh -i $env:USERPROFILE\.ssh\renderz_deploy -o IdentitiesOnly=yes"
-    foreach ($step in @(
-      @($gitCmd.Source, @('checkout', '--', 'package-lock.json')),
-      @($gitCmd.Source, @('checkout', 'main')),
-      @($gitCmd.Source, @('pull', '--ff-only', 'origin', 'main'))
-    )) {
-      $code = Invoke-LoggedCommand -FilePath $step[0] -Arguments $step[1]
-      if ($code -ne 0) {
-        throw "git command failed with exit code $code"
+function Read-EnvValue {
+  param(
+    [string]$EnvPath,
+    [string]$Key
+  )
+  if (-not (Test-Path -LiteralPath $EnvPath)) {
+    return ''
+  }
+  $pattern = '^' + [regex]::Escape($Key) + '=["'']?([^"''\r\n]*)'
+  foreach ($line in Get-Content -LiteralPath $EnvPath) {
+    if ($line -match $pattern) {
+      return $Matches[1].Trim()
+    }
+  }
+  return ''
+}
+
+function Sync-RepoFromGitHub {
+  param(
+    [string]$TargetDir,
+    [string]$NodeDirPath,
+    [string]$GithubToken = ''
+  )
+  $repoSlug = 'qmup/renderz'
+  $branch = 'main'
+  $shaFile = Join-Path $TargetDir '.deployed-sha'
+  $headers = @{ 'User-Agent' = 'renderz-vps-sync' }
+  if ($GithubToken) {
+    $headers['Authorization'] = "Bearer $GithubToken"
+  }
+
+  [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+  $commit = Invoke-RestMethod -Method Get `
+    -Uri "https://api.github.com/repos/$repoSlug/commits/$branch" `
+    -Headers $headers `
+    -TimeoutSec 30
+  $remoteSha = [string]$commit.sha
+  if (-not $remoteSha) {
+    throw 'GitHub commit API returned empty sha'
+  }
+
+  $localSha = if (Test-Path -LiteralPath $shaFile) {
+    (Get-Content -LiteralPath $shaFile -Raw).Trim()
+  } else {
+    ''
+  }
+
+  if ($localSha -eq $remoteSha) {
+    Write-LogLine "repo up to date sha=$($remoteSha.Substring(0, 7))"
+    return
+  }
+
+  Write-LogLine "updating repo from GitHub $($localSha) -> $($remoteSha.Substring(0, 7))"
+  $zipUrl = if ($GithubToken) {
+    "https://api.github.com/repos/$repoSlug/zipball/$remoteSha"
+  } else {
+    "https://github.com/$repoSlug/archive/$remoteSha.zip"
+  }
+
+  $tempZip = Join-Path $env:TEMP "renderz-$remoteSha.zip"
+  $tempExtract = Join-Path $env:TEMP "renderz-extract-$remoteSha"
+  $lockFilePath = Join-Path $TargetDir 'package-lock.json'
+  $oldLockHash = if (Test-Path -LiteralPath $lockFilePath) {
+    (Get-FileHash -LiteralPath $lockFilePath -Algorithm SHA256).Hash
+  } else {
+    ''
+  }
+
+  try {
+    if (Test-Path -LiteralPath $tempZip) { Remove-Item -LiteralPath $tempZip -Force }
+    if (Test-Path -LiteralPath $tempExtract) { Remove-Item -LiteralPath $tempExtract -Recurse -Force }
+
+    Invoke-WebRequest -Uri $zipUrl -Headers $headers -OutFile $tempZip -UseBasicParsing -TimeoutSec 120
+    Expand-Archive -Path $tempZip -DestinationPath $tempExtract -Force
+
+    $extractedRoot = Get-ChildItem -LiteralPath $tempExtract -Directory | Select-Object -First 1
+    if (-not $extractedRoot) {
+      throw 'Extracted GitHub archive had no root folder'
+    }
+
+    # Mirror tracked code directories so removed files are cleaned up while
+    # preserving VPS-local files (.env.local, *.log, bin/, node_modules/).
+    foreach ($dirName in @('src', 'scripts', 'public', 'data', 'test')) {
+      $srcSub = Join-Path $extractedRoot.FullName $dirName
+      $dstSub = Join-Path $TargetDir $dirName
+      if (Test-Path -LiteralPath $srcSub) {
+        & robocopy $srcSub $dstSub /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
+        if ($LASTEXITCODE -ge 8) {
+          throw "robocopy /MIR failed for $dirName (exit $LASTEXITCODE)"
+        }
       }
     }
-    $npmCmd = if (Test-Path (Join-Path $NodeDir 'npm.cmd')) {
-      Join-Path $NodeDir 'npm.cmd'
+
+    # Copy root-level config/package files without deleting VPS-local files.
+    & robocopy $extractedRoot.FullName $TargetDir /LEV:1 /NFL /NDL /NJH /NJS /NP /XF '.env.local' '.env' '*.log' '.deployed-sha' | Out-Null
+    if ($LASTEXITCODE -ge 8) {
+      throw "robocopy root failed (exit $LASTEXITCODE)"
+    }
+
+    # Keep bin\catalog-sync.ps1 in sync for subsequent runs.
+    $repoScript = Join-Path $TargetDir 'scripts\vps\catalog-sync.ps1'
+    $binScript = Join-Path $TargetDir 'bin\catalog-sync.ps1'
+    if (Test-Path -LiteralPath $repoScript) {
+      Copy-Item -LiteralPath $repoScript -Destination $binScript -Force
+    }
+
+    $newLockHash = if (Test-Path -LiteralPath $lockFilePath) {
+      (Get-FileHash -LiteralPath $lockFilePath -Algorithm SHA256).Hash
     } else {
-      'npm.cmd'
+      ''
     }
-    $code = Invoke-LoggedCommand -FilePath $npmCmd -Arguments @('install', '--no-audit', '--no-fund')
-    if ($code -ne 0) {
-      throw "npm install failed with exit code $code"
+    $nodeModulesDir = Join-Path $TargetDir 'node_modules'
+    if (($oldLockHash -ne $newLockHash) -or (-not (Test-Path -LiteralPath $nodeModulesDir))) {
+      $npmCmd = if (Test-Path (Join-Path $NodeDirPath 'npm.cmd')) {
+        Join-Path $NodeDirPath 'npm.cmd'
+      } else {
+        'npm.cmd'
+      }
+      Write-LogLine 'package-lock.json changed; running npm install'
+      $code = Invoke-LoggedCommand -FilePath $npmCmd -Arguments @('install', '--no-audit', '--no-fund')
+      if ($code -ne 0) {
+        throw "npm install failed with exit code $code"
+      }
     }
-  } else {
-    Write-LogLine 'git not found; skipping git pull and npm install'
+
+    [System.IO.File]::WriteAllText($shaFile, $remoteSha + "`n", $Utf8NoBom)
+    Write-LogLine "repo updated to sha=$($remoteSha.Substring(0, 7))"
+  } finally {
+    if (Test-Path -LiteralPath $tempZip) { Remove-Item -LiteralPath $tempZip -Force -ErrorAction SilentlyContinue }
+    if (Test-Path -LiteralPath $tempExtract) { Remove-Item -LiteralPath $tempExtract -Recurse -Force -ErrorAction SilentlyContinue }
+  }
+}
+
+$status = 0
+try {
+  $envFile = Join-Path $RepoDir '.env.local'
+  $githubToken = Read-EnvValue -EnvPath $envFile -Key 'GITHUB_TOKEN'
+  try {
+    Sync-RepoFromGitHub -TargetDir $RepoDir -NodeDirPath $NodeDir -GithubToken $githubToken
+  } catch {
+    Write-LogLine "github update warning (continuing with installed code): $($_.Exception.Message)"
   }
 
   $env:CATALOG_SYNC_MODE = $Mode
@@ -127,16 +244,7 @@ try {
     '--yes', 'tsx', '--env-file=.env.local', 'scripts/scheduled-catalog-sync.ts'
   )
 
-  $vercelToken = ''
-  $envFile = Join-Path $RepoDir '.env.local'
-  if (Test-Path $envFile) {
-    foreach ($line in Get-Content -LiteralPath $envFile) {
-      if ($line -match '^VERCEL_TOKEN=["'']?([^"''\r\n]*)') {
-        $vercelToken = $Matches[1].Trim()
-        break
-      }
-    }
-  }
+  $vercelToken = Read-EnvValue -EnvPath $envFile -Key 'VERCEL_TOKEN'
 
   if ($vercelToken) {
     try {
